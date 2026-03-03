@@ -1,7 +1,7 @@
-from src.utils.repository.exceptions import RepositoryException
+from src.exceptions import ProjectException
 
 
-class BadFilterFormat(RepositoryException):
+class BadFilterFormat(ProjectException):
     reason = "Неверный формат фильтра"
 
 
@@ -9,9 +9,9 @@ class EmptyFilterValue(BadFilterFormat):
     reason = "Пустое значение value"
 
 
-class BadLoadFormat(RepositoryException):
+class BadLoadFormat(ProjectException):
     reason = "Неверный формат для загрузки полей"
 
 
-class BadSortFormat(RepositoryException):
+class BadSortFormat(ProjectException):
     reason = "Неверный формат для сортировки"

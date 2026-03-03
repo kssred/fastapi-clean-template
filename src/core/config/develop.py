@@ -5,9 +5,9 @@ from src.utils.enums import SecondsTo
 
 
 class EmailSettingsDev(EmailSettings):
-    BACKEND: Optional[str] = "src.services.mail.EmailSMTPBackend"
+    # BACKEND: Optional[str] = "src.service.mail.EmailSMTPBackend"
+    BACKEND: Optional[str] = "src.service.mail.EmailConsoleBackend"
     USE_SSL: Optional[bool] = True
-    # BACKEND: Optional[str] = "src.services.mail.EmailConsoleBackend"
 
 
 class AuthSettingsDev(AuthSettings):

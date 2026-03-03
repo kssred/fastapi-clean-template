@@ -2,9 +2,9 @@ from typing import Optional
 
 
 class ProjectException(Exception):
-    reason = "Ошибка проекта"
+    reason: str = "Ошибка проекта"
 
-    def __init__(self, reason: Optional[str] = None, *args, **kwargs):
+    def __init__(self, reason: str | None = None, *args, **kwargs):
         if reason:
             self.reason = reason
 
@@ -20,3 +20,8 @@ class ErrorFieldsMixin:
     def __init__(self, *args, error_fields: list[str], **kwargs):
         super().__init__(*args, **kwargs)
         self.error_fields = error_fields
+
+
+class NotExistException(Exception):
+    reason: str
+    error_fields: Optional[list[str]]

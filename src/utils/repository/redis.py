@@ -1,4 +1,4 @@
-from json import dumps, loads
+from pickle import dumps, loads
 from typing import Any, Iterable, NamedTuple, Type, TypeVar
 
 from redis import RedisError
@@ -27,8 +27,8 @@ class RedisRepository(KeyValueRepositoryABC[T]):
         if result is None:
             raise NoResultFound
 
-        result_dict: Iterable = loads(result)
-        return self.model(**result_dict)  # type: ignore
+        model: T = loads(result)
+        return model
 
     async def exists(self, key: str) -> bool:
         try:
@@ -42,17 +42,20 @@ class RedisRepository(KeyValueRepositoryABC[T]):
         keys = await self.redis.keys(f"{self.base_key}:{key_pattern}")
         if len(keys) == 0:
             raise NoResultFound
+
         values = await self.redis.mget(*keys)
+
         result = []
-        for key, values in zip(keys, values):
-            dict_values: Iterable = loads(values.decode())
-            result.append({key.decode(): self.model(**dict_values)})  # type: ignore
+        for key, value in zip(keys, values):
+            model: Iterable = loads(value)
+            result.append({key.decode(): model})  # type: ignore
+
         return result
 
     async def create(self, key: str, data: T, **kwargs) -> T:
         ex = kwargs.get("ex")
 
-        value_str = dumps(data._asdict())
+        value_str = dumps(data)
         try:
             await self.redis.set(f"{self.base_key}:{key}", value_str, ex=ex)
         except RedisError:
@@ -66,7 +69,8 @@ class RedisRepository(KeyValueRepositoryABC[T]):
         ex = kwargs.get("ex")
 
         value_str = await self.redis.get(f"{self.base_key}:{key}")
-        value_dict = loads(value_str)
+        model: T = loads(value_str)
+        value_dict = model._asdict()
 
         for field_name in fields:
             value_dict[field_name] = data.get(field_name)

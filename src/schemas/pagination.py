@@ -1,5 +1,5 @@
 from math import ceil
-from typing import Generic, Sequence
+from typing import Generic, Sequence, Union
 
 from pydantic import Field, computed_field
 
@@ -9,7 +9,7 @@ from src.schemas.base import BASE_SCHEMA, BaseSchema
 class PaginationSchema(BaseSchema, Generic[BASE_SCHEMA]):
     count: int
     page_size: int = Field(..., exclude=True)
-    results: Sequence[BASE_SCHEMA]
+    results: Union[Sequence[BASE_SCHEMA], BASE_SCHEMA]
 
     @computed_field
     @property
@@ -18,7 +18,9 @@ class PaginationSchema(BaseSchema, Generic[BASE_SCHEMA]):
 
 
 def get_paginate_schema(
-    total_count: int, page_size: int, results: Sequence[BASE_SCHEMA]
+    total_count: int,
+    page_size: int,
+    results: Union[Sequence[BASE_SCHEMA], BASE_SCHEMA],
 ) -> PaginationSchema[BASE_SCHEMA]:
     """Превратить результативную схему в Pagination схему"""
 

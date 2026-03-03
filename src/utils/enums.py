@@ -1,4 +1,4 @@
-from enum import IntEnum
+from enum import IntEnum, StrEnum
 from inspect import signature
 from typing import Callable
 
@@ -29,3 +29,7 @@ class BytesTo(IntEnum):
     ONE_KB = 2**10
     ONE_MB = 2**10 * 2**10
     ONE_GB = 2**10 * 2**10 * 2**10
+
+
+class FileCategory(StrEnum):
+    test = "test"

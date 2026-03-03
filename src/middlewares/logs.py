@@ -56,7 +56,7 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         request_fields = await self._get_request_fields(request, response, server)
 
         message = (
-            f'{"Ошибка" if exception else "Ответ"} '
+            f"{'Ошибка' if exception else 'Ответ'} "
             f"с кодом {response.status_code} "
             f'на запрос {request.method} "{str(request.url)}", '
             f"за {self.duration} мс"
@@ -117,7 +117,9 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         self, request: Request, response: Response, server: tuple
     ):
         try:
-            remote_ip: str = request.client[0]  # pyright: ignore [reportOptionalSubscript]
+            remote_ip: str = request.client[
+                0
+            ]  # pyright: ignore [reportOptionalSubscript]
         except TypeError:
             remote_ip = request.get("x-forwarded-for", "")
 

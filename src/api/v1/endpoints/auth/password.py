@@ -16,16 +16,10 @@ from src.schemas.user import (
     UserPasswordResetRequestSchema,
     UserPasswordResetSchema,
 )
-from src.services.auth.exceptions import (
-    InvalidPassword,
-    PasswordMatch,
-    PasswordMismatch,
-    UserNotExist,
-)
-from src.services.auth.exceptions import (
-    InvalidTokenError as AuthInvalidToken,
-)
-from src.services.mail.exceptions import MailServiceError
+from src.service.auth.exceptions import InvalidPassword
+from src.service.auth.exceptions import InvalidTokenError as AuthInvalidToken
+from src.service.auth.exceptions import PasswordMatch, PasswordMismatch, UserNotExist
+from src.service.mail.exceptions import MailServiceError
 from src.utils.shortcuts import get_http_error_detail
 
 router = APIRouter()

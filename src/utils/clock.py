@@ -10,23 +10,27 @@ class Clock:
 
         return datetime.now(timezone.utc)
 
-    @staticmethod
-    def utc_from_timestamp_with_tz(timestamp: float) -> datetime:
-        """Получить UTC время из timestamp объекта с информацией о timezone"""
-
-        return datetime.fromtimestamp(timestamp, timezone.utc)
-
     @classmethod
     def utc_now(cls) -> datetime:
         """Получить текущее UTC время без информации о timezone"""
 
         return cls.utc_now_with_tz().replace(tzinfo=None)
 
+    @staticmethod
+    def utc_from_timestamp_with_tz(timestamp: float) -> datetime:
+        """Получить UTC время из timestamp объекта с информацией о timezone"""
+
+        return datetime.fromtimestamp(timestamp)
+
     @classmethod
     def utc_from_timestamp(cls, timestamp: float) -> datetime:
         """Получить UTC время из timestamp объекта без информации о timezone"""
 
-        return cls.utc_from_timestamp_with_tz(timestamp).replace(tzinfo=None)
+        utc = cls.utc_from_timestamp_with_tz(timestamp)
+        if utc.tzinfo:
+            utc = utc.astimezone(timezone.utc).replace(tzinfo=None)
+
+        return utc
 
     @staticmethod
     def utc_from_datetime_with_tz(datetime_: datetime) -> datetime:

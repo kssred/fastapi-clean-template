@@ -8,60 +8,63 @@ MODEL = TypeVar("MODEL")
 
 class RepositoryABC(Generic[MODEL, ID], ABC):
     @abstractmethod
-    async def find_all(self) -> list[MODEL]:
+    async def find_all(
+        self,
+        order_by: Optional[list[str]] = None,
+        load_fields: Optional[list[str]] = None,
+    ) -> list[MODEL]:
         """
         Найти все записи
 
+        :param order_by: Поля для сортировки
+        :param load_fields: Поля для загрузки
         :return: Список найденных записей
         """
-        raise NotImplementedError
+        raise NotImplementedError()
 
     @abstractmethod
-    async def get_by_id(self, id_: ID) -> MODEL:
+    async def get_by_id(
+        self, id_: ID, load_fields: Optional[list[str]] = None
+    ) -> MODEL:
         """
         Найти одну запись по её ID
 
         :param id_: Id записи
+        :param load_fields: Поля для загрузки
         :raises MultipleResultsFound: Найдено больше одной записи
         :raises NoResultFound: Не найдено ни одной записи
         :raises RepositoryException: Ошибка при получении
         :return: Найденная запись
         """
-        raise NotImplementedError
+        raise NotImplementedError()
 
     @abstractmethod
-    async def get(self, **filters) -> MODEL:
+    async def get(self, *, load_fields: Optional[list[str]] = None, **filters) -> MODEL:
         """
         Найти одну запись уникальным фильтрам
 
         :param filters: Kwargs для фильтрации
+        :param load_fields: Поля для загрузки
         :raises MultipleResultsFound: Найдено больше одной записи
         :raises NoResultFound: Не найдено ни одной записи
         :raises RepositoryException: Ошибка при получении
         :return: Найденная запись
         """
-        raise NotImplementedError
+        raise NotImplementedError()
 
     @abstractmethod
-    async def get_or_none(self, **filters) -> Optional[MODEL]:
+    async def get_or_none(
+        self, *, load_fields: Optional[list[str]] = None, **filters
+    ) -> Optional[MODEL]:
         """
         Найти одну запись уникальным фильтрам или ничего
 
         :param filters: Kwargs для фильтрации
+        :param load_fields: Поля для загрузки
         :raises RepositoryException: Ошибка при получении
         :return: Найденная запись или None
         """
-        raise NotImplementedError
-
-    @abstractmethod
-    async def filter(self, **filters) -> list[MODEL]:
-        """
-        Отфильтровать записи
-
-        :param filters: Kwargs для фильтрации
-        :return: Список найденных записей
-        """
-        raise NotImplementedError
+        raise NotImplementedError()
 
     @abstractmethod
     async def exists(self, **filters) -> bool:
@@ -71,7 +74,47 @@ class RepositoryABC(Generic[MODEL, ID], ABC):
         :param filters: Kwargs для фильтрации
         :returns: True, если запись есть
         """
-        raise NotImplementedError
+        raise NotImplementedError()
+
+    @abstractmethod
+    async def filter(
+        self,
+        *,
+        order_by: Optional[list[str]] = None,
+        load_fields: Optional[list[str]] = None,
+        **filters,
+    ) -> list[MODEL]:
+        """
+        Отфильтровать записи
+
+        :param filters: Kwargs для фильтрации
+        :param order_by: Поля для сортировки
+        :param load_fields: Поля для загрузки
+        :return: Список найденных записей
+        """
+        raise NotImplementedError()
+
+    @abstractmethod
+    async def filter_paginate(
+        self,
+        *,
+        limit: int,
+        offset: int,
+        load_fields: Optional[list[str]] = None,
+        order_by: Optional[list[str]] = None,
+        **filters,
+    ):
+        """
+        Отфильтровать записи и выдать их постранично
+
+        :param limit: Лимит
+        :param offset: Сдвиг
+        :param filters: Фильтры
+        :param order_by: Параметры сортировки
+        :raises NoResultFound: Записей не найдено
+        """
+        raise NotImplementedError()
+
 
     @abstractmethod
     async def bulk_create(
@@ -93,7 +136,7 @@ class RepositoryABC(Generic[MODEL, ID], ABC):
         :raises RepositoryException: Ошибка при добавлении
         :return:
         """
-        raise NotImplementedError
+        raise NotImplementedError()
 
     @abstractmethod
     async def create(self, data: dict[str, Any], **kwargs) -> MODEL:
@@ -105,7 +148,47 @@ class RepositoryABC(Generic[MODEL, ID], ABC):
         :raises RepositoryException: Ошибка при добавлении
         :return: Созданная запись
         """
-        raise NotImplementedError
+        raise NotImplementedError()
+
+    @abstractmethod
+    async def get_or_create(
+        self,
+        data: Sequence[dict],
+        index_elements: Sequence[str],
+        returning: Optional[Sequence[str]] = None,
+    ) -> Sequence[MODEL]:
+        """
+        Создаёт записи или получает, если она создана
+
+        :param data: Список из данных для добавления
+        :param index_elements: Колонки, по которым может произойти конфликт
+        :param returning: Список строк - названий колонок, которые необходимо вернуть (по умолчанию возвращается вся модель)
+        :raises IntegrityError: Ошибка уникальности полей
+        :raises RepositoryException: Ошибка при добавлении
+        :return: Список из созданных записей или пустой список
+        """
+
+        raise NotImplementedError()
+
+    @abstractmethod
+    async def create_or_nothing(
+        self,
+        data: Sequence[dict[str, Any]],
+        index_elements: Sequence[str],
+        returning: Optional[Sequence[str]] = None,
+        **kwargs,
+    ) -> Sequence[MODEL]:
+        """
+        Создаёт записи, если они не созданы
+
+        :param data: Список из данных для добавления
+        :param index_elements: Колонки, по которым может произойти конфликт
+        :param returning: Список строк - названий колонок, которые необходимо вернуть (по умолчанию возвращается вся модель)
+        :raises IntegrityError: Ошибка уникальности полей
+        :raises RepositoryException: Ошибка при добавлении
+        :return: Список из созданных записей или пустой список
+        """
+        raise NotImplementedError()
 
     @abstractmethod
     async def create_or_update(
@@ -127,7 +210,20 @@ class RepositoryABC(Generic[MODEL, ID], ABC):
         :raises RepositoryException: Ошибка при добавлении
         :return: Список из созданных записей
         """
-        raise NotImplementedError
+        raise NotImplementedError()
+
+    @abstractmethod
+    async def update_by_filters(self, data: dict[str, Any], **filters) -> list[MODEL]:
+        """
+        Обновить записи по фильтрам
+
+        :param data: Данные для обновления записей
+        :param filters: Фильтры для выборки записей под обновление
+        :raises IntegrityError: Ошибка уникальности полей
+        :raises RepositoryException: Ошибка при обновлении
+        :return: Список из обновлённых записей
+        """
+        raise NotImplementedError()
 
     @abstractmethod
     async def update(self, record_id: ID, data: dict[str, Any], **kwargs) -> MODEL:
@@ -142,20 +238,7 @@ class RepositoryABC(Generic[MODEL, ID], ABC):
         :raises RepositoryException: Ошибка при обновлении
         :return: Обновлённая запись
         """
-        raise NotImplementedError
-
-    @abstractmethod
-    async def update_by_filters(self, data: dict[str, Any], **filters) -> list[MODEL]:
-        """
-        Обновить записи по фильтрам
-
-        :param data: Данные для обновления записей
-        :param filters: Фильтры для выборки записей под обновление
-        :raises IntegrityError: Ошибка уникальности полей
-        :raises RepositoryException: Ошибка при обновлении
-        :return: Список из обновлённых записей
-        """
-        raise NotImplementedError
+        raise NotImplementedError()
 
     @abstractmethod
     async def delete(self, record_id: ID, **kwargs) -> int:
@@ -167,7 +250,7 @@ class RepositoryABC(Generic[MODEL, ID], ABC):
         :raises MultipleResultsFound:
         :return: Количество удалённых
         """
-        raise NotImplementedError
+        raise NotImplementedError()
 
     @abstractmethod
     async def bulk_delete_by_filter(self, **filters) -> int:
@@ -177,7 +260,8 @@ class RepositoryABC(Generic[MODEL, ID], ABC):
         :param filters: Фильтры для выборки записей под удаление
         :return: Количество удалённых
         """
-        raise NotImplementedError
+
+        raise NotImplementedError()
 
     @abstractmethod
     async def bulk_delete_by_ids(self, records_ids: list[ID]) -> int:
@@ -187,7 +271,7 @@ class RepositoryABC(Generic[MODEL, ID], ABC):
         :param records_ids: Список Id записей для удаления
         :return: Количество удалённых
         """
-        raise NotImplementedError
+        raise NotImplementedError()
 
     @classmethod
     @abstractmethod
@@ -198,7 +282,7 @@ class RepositoryABC(Generic[MODEL, ID], ABC):
         :raises ConnectionError: Ошибка при подключении
         :return: None
         """
-        raise NotImplementedError
+        raise NotImplementedError()
 
 
 class KeyValueRepositoryABC(Generic[MODEL], ABC):
@@ -213,7 +297,7 @@ class KeyValueRepositoryABC(Generic[MODEL], ABC):
         :raises NoResultFound: Не найдено ни одной записи
         :return: Найденная запись
         """
-        raise NotImplementedError
+        raise NotImplementedError()
 
     @abstractmethod
     async def exists(self, key: str) -> bool:
@@ -223,7 +307,7 @@ class KeyValueRepositoryABC(Generic[MODEL], ABC):
         :param key: Ключ записи
         :returns: True, если запись есть
         """
-        raise NotImplementedError
+        raise NotImplementedError()
 
     @abstractmethod
     async def filter(self, key_pattern: str) -> list[dict[str, MODEL]]:
@@ -233,7 +317,7 @@ class KeyValueRepositoryABC(Generic[MODEL], ABC):
         :param key_pattern: Паттерн, которому должны удовлетворять ключи
         :return: Список найденных записей
         """
-        raise NotImplementedError
+        raise NotImplementedError()
 
     @abstractmethod
     async def create(self, key: str, data: MODEL, **kwargs) -> MODEL:
@@ -246,7 +330,7 @@ class KeyValueRepositoryABC(Generic[MODEL], ABC):
         :raises RepositoryException: Ошибка при добавлении
         :return: Созданная запись
         """
-        raise NotImplementedError
+        raise NotImplementedError()
 
     @abstractmethod
     async def update(
@@ -263,7 +347,7 @@ class KeyValueRepositoryABC(Generic[MODEL], ABC):
         :raises RepositoryException: Ошибка при обновлении
         :return: Обновлённая запись
         """
-        raise NotImplementedError
+        raise NotImplementedError()
 
     @abstractmethod
     async def delete(self, key: str, **kwargs) -> None:
@@ -273,7 +357,7 @@ class KeyValueRepositoryABC(Generic[MODEL], ABC):
         :param key: Ключ записи
         :return: None
         """
-        raise NotImplementedError
+        raise NotImplementedError()
 
     @classmethod
     @abstractmethod
@@ -284,4 +368,4 @@ class KeyValueRepositoryABC(Generic[MODEL], ABC):
         :raises ConnectionError: Ошибка при подключении
         :return: None
         """
-        raise NotImplementedError
+        raise NotImplementedError()

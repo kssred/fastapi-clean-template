@@ -1,10 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.security.oauth2 import OAuth2PasswordRequestForm
 
-from src.api.v1.dependencies import (
-    RefreshUserDependency,
-    UserServiceDependency,
-)
+from src.api.v1.dependencies import RefreshUserDependency, UserServiceDependency
 from src.api.v1.error import AuthErrorCode, UserErrorCode
 from src.api.v1.openapi.auth.auth import (
     LOGIN_POST_RESPONSES,
@@ -12,9 +9,9 @@ from src.api.v1.openapi.auth.auth import (
     REGISTER_POST_RESPONSES,
 )
 from src.schemas.user import UserCreateSchema, UserReadSchema
-from src.services.auth.config import bearer_jwt_backend, cookie_transport
-from src.services.auth.exceptions import InvalidPassword, UserAlreadyExist
-from src.services.auth.strategy import StrategyABC
+from src.service.auth.config import bearer_jwt_backend, cookie_transport
+from src.service.auth.exceptions import InvalidPassword, UserAlreadyExist
+from src.service.auth.strategy import StrategyABC
 from src.utils.shortcuts import get_http_error_detail
 
 router = APIRouter()

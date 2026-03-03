@@ -4,7 +4,7 @@ from src.api.v1.dependencies import CurrentUserDependency, UserServiceDependency
 from src.api.v1.error import UserErrorCode
 from src.api.v1.openapi.user import ME_GET_RESPONSES, ME_PATCH_RESPONSES
 from src.schemas.user import UserReadSchema, UserUpdateSchema
-from src.services.auth.exceptions import UserAlreadyExist
+from src.service.auth.exceptions import UserAlreadyExist
 from src.utils.shortcuts import get_http_error_detail
 
 router = APIRouter()

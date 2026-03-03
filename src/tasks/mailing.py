@@ -1,6 +1,6 @@
 from celery import shared_task
 
-from src.services.mail import email_service
+from src.service.mail import email_service
 
 
 @shared_task

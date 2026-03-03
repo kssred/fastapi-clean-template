@@ -108,9 +108,9 @@ class AuthSettings(PyBaseSettings):
     COOKIE_HTTPONLY: bool = True
     COOKIE_SAMESITE: str = "lax"
     PASSWORD_VALIDATORS: list[str] = [
-        "src.services.validators.password.MinLengthPasswordValidator",
-        "src.services.validators.password.NumericPasswordValidator",
-        "src.services.validators.password.CommonPasswordValidator",
+        "src.service.validators.password.MinLengthPasswordValidator",
+        "src.service.validators.password.NumericPasswordValidator",
+        "src.service.validators.password.CommonPasswordValidator",
     ]
 
     model_config = get_model_config("AUTH_")

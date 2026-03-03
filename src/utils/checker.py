@@ -11,15 +11,33 @@ BM = TypeVar("BM", bound=BaseModel)
 
 
 def as_form(cls: type[BM]) -> type[BM]:
+    """
+    Оборачивает Pydantic схему в multipart/form-data
+
+    Пример использования
+    ```python
+    from fastapi import Depends, UploadFile, File
+    from pydantic import BaseModel
+
+    @as_form
+    class Schema(BaseModel):
+        field: UploadFile = File()  # `= File()` - обязательно!
+
+    @router.post("/endpoint")
+    async def smth_func(data: Schema = Depends(Schema)):
+        pass
+    ```
+    """
+
     new_parameters = []
 
     for field_name, model_field in cls.model_fields.items():
         model_field: FieldInfo  # type: ignore
 
         if isinstance(model_field, File):
-            default = File(model_field.default)
+            default = File(model_field.default, media_type="multipart/form-data")
         else:
-            default = Form(model_field.default)
+            default = Form(model_field.default, media_type="multipart/form-data")
 
         new_parameters.append(
             inspect.Parameter(

@@ -1,9 +1,8 @@
-"""alter_user_table
+"""Изменить таблицу 'user'
 
 Revision ID: 0af44c273d96
 Revises: d202363876d2
 Create Date: 2024-10-15 11:51:11.253278
-
 """
 
 from typing import Sequence, Union

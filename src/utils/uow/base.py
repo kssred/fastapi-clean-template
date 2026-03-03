@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from uuid import UUID
 
-from src.repository.users import IUserRepository
+from src.repository.user import IUserRepository
 
 
 class UoWABC(ABC):

@@ -25,7 +25,7 @@ bigint_pk = Annotated[
     int, mapped_column(BigInteger, Identity(always=True), primary_key=True)
 ]
 uuid_pk = Annotated[
-    UUID, mapped_column(primary_key=True, server_default=text("gen_random_uuid()"))
+    UUID, mapped_column(primary_key=True, server_default=text("uuidv7()"))
 ]
 
 # Strings

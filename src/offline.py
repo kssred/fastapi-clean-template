@@ -14,9 +14,10 @@ from src.core.config.base import BASE_DIR
 STATIC_DIR = BASE_DIR / "staticfiles"
 
 
-def set_offline(
-    app: FastAPIOriginal, docs_url: Optional[str] = "/docs"
-) -> FastAPIOriginal:
+def set_offline(app: FastAPIOriginal, docs_url: Optional[str] = "/docs") -> None:
+    if not docs_url:
+        return
+
     static_url = "/staticfiles"
 
     app.mount(
@@ -45,5 +46,3 @@ def set_offline(
             @app.get(app.swagger_ui_oauth2_redirect_url, include_in_schema=False)
             async def swagger_ui_redirect() -> HTMLResponse:
                 return get_swagger_ui_oauth2_redirect_html()
-
-    return app

@@ -16,8 +16,14 @@ class UserModel(BaseModel):
         String(length=320), unique=True, comment="Email адрес"
     )
     gender: Mapped[GenderType] = mapped_column(comment="Пол пользователя")
-    hashed_password: Mapped[str] = mapped_column(String(1024), comment="Захешированный пароль")
-    is_active: Mapped[bool] = mapped_column(server_default=expression.true(), comment="Активен?")
-    is_verified: Mapped[bool] = mapped_column(server_default=expression.false(), comment="Подтверждён?")
+    hashed_password: Mapped[str] = mapped_column(
+        String(1024), comment="Захешированный пароль"
+    )
+    is_active: Mapped[bool] = mapped_column(
+        server_default=expression.true(), comment="Активен?"
+    )
+    is_verified: Mapped[bool] = mapped_column(
+        server_default=expression.false(), comment="Подтверждён?"
+    )
     created_at: Mapped[created_at]
     updated_at: Mapped[updated_at]

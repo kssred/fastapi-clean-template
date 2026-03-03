@@ -1,7 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.database import async_session_maker
-from src.repository import UserRepository
+from src.repository.user import UserRepository
 
 from .base import UoWABC
 
@@ -14,13 +14,16 @@ class SQLAlchemyUoW(UoWABC):
 
     async def __aenter__(self):
         self.session = self.session_maker()
+
         self.users = UserRepository(self.session)
 
         return await super().__aenter__()
 
     async def __aexit__(self, *args):
-        await super().__aexit__(*args)
-        await self.session.close()
+        try:
+            await super().__aexit__(*args)
+        finally:
+            await self.session.close()
 
     async def commit(self):
         await self.session.commit()

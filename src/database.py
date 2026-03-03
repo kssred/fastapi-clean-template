@@ -1,21 +1,28 @@
-from typing import AsyncGenerator, TypeVar
+from typing import TypeVar
 
-from sqlalchemy import NullPool
+from sqlalchemy import MetaData
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
 from src.core.config import settings
 
-async_engine = create_async_engine(settings.DB.URL, poolclass=NullPool, echo=False)
+engine_params = {
+    "pool_size": 10,
+    "pool_timeout": 30,
+    "pool_recycle": 3600,
+    "pool_pre_ping": True,
+    "max_overflow": 5,
+}
+
+async_engine = create_async_engine(
+    settings.DB.URL,
+    **engine_params,
+    echo=False,
+)
 async_session_maker = async_sessionmaker(
     async_engine, class_=AsyncSession, expire_on_commit=False
 )
-
-
-async def get_async_session() -> AsyncGenerator[AsyncSession, None]:
-    async with async_session_maker() as session:
-        yield session
 
 
 class BaseModel(DeclarativeBase):
@@ -24,6 +31,7 @@ class BaseModel(DeclarativeBase):
     }
     repr_cols_num = 3
     repr_cols = tuple()
+    metadata = MetaData()
 
     def __repr__(self):
         """Relationships не используются в repr(), т.к. могут вести к неожиданным подгрузкам"""
@@ -34,3 +42,6 @@ class BaseModel(DeclarativeBase):
                 cols.append(f"{col}={getattr(self, col)}")
 
         return f"<{self.__class__.__name__} {', '.join(cols)}>"
+
+
+BASE_MODEL = TypeVar("BASE_MODEL", covariant=True, bound=BaseModel)

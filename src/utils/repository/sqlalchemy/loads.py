@@ -1,4 +1,4 @@
-from typing import TypedDict, TypeVar
+from typing import TypedDict, TypeVar, Union
 
 from sqlalchemy import Select
 from sqlalchemy.orm import DeclarativeBase, Load
@@ -23,7 +23,9 @@ class LoadOnly:
         )
 
 
-def apply_loads(query: Select[QT], load_spec: list[LoadDict]) -> Select[QT]:
+def apply_loads(
+    query: Select[QT], load_spec: Union[list[LoadDict], LoadDict]
+) -> Select[QT]:
     """
     Применить загрузку нужных полей
 
@@ -37,6 +39,9 @@ def apply_loads(query: Select[QT], load_spec: list[LoadDict]) -> Select[QT]:
         ```
     :return: Запрос с применёнными заданными полями для загрузки
     """
+
+    if not isinstance(load_spec, list):
+        load_spec = [load_spec]
 
     loads = [LoadOnly(item) for item in load_spec]
     sqlalchemy_loads = [load.format_to_sqlalchemy() for load in loads]
