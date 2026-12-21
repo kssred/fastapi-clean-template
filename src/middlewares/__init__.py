@@ -1,5 +1,5 @@
-from .logs import LoggingMiddleware
+from .logs import RequestLoggingMiddleware
 
 __all__ = [
-    "LoggingMiddleware",
+    "RequestLoggingMiddleware",
 ]

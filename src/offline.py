@@ -1,5 +1,3 @@
-from typing import Optional
-
 from fastapi import FastAPI as FastAPIOriginal
 from fastapi import Request
 from fastapi.openapi.docs import (
@@ -14,7 +12,7 @@ from src.core.config.base import BASE_DIR
 STATIC_DIR = BASE_DIR / "staticfiles"
 
 
-def set_offline(app: FastAPIOriginal, docs_url: Optional[str] = "/docs") -> None:
+def set_offline(app: FastAPIOriginal, docs_url: str | None = "/docs") -> None:
     if not docs_url:
         return
 

@@ -1,5 +1,5 @@
-from typing import Any, Optional, Union
 import pickle
+from typing import Any
 
 from src.service.cache.coder.base import CacheCoderABC, T
 
@@ -14,6 +14,6 @@ class PickleCoder(CacheCoderABC):
         return pickle.loads(value)
 
     @classmethod
-    def decode_as_type(cls, value: bytes, *, value_type: Optional[T]) -> Union[T, Any]:
+    def decode_as_type(cls, value: bytes, *, value_type: T | None) -> T | Any:
         """Декодирует значение в специфичный тип"""
         return cls.decode(value)

@@ -1,5 +1,4 @@
 from inspect import Parameter, Signature
-from typing import Optional
 
 from fastapi import Request
 
@@ -27,7 +26,7 @@ def locate_param(
     return param
 
 
-def is_request_uncacheable(request: Optional[Request]) -> bool:
+def is_request_uncacheable(request: Request | None) -> bool:
     """Проверяет должен ли кешироваться запрос"""
 
     if not CacheService.get_enable():

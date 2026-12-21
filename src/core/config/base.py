@@ -1,11 +1,12 @@
 import os
 from pathlib import Path
-from typing import Literal, Optional, Union
+from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings as PyBaseSettings
 from pydantic_settings import SettingsConfigDict
 
-from src.utils.enums import BytesTo, SecondsTo
+from src.utils.enums import SecondsTo
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent.parent
 
@@ -33,22 +34,22 @@ def get_env_filename_by_env_state() -> str:
 class SwaggerSettings(PyBaseSettings):
     deepLinking: bool = True
     displayOperationId: bool = True
-    filter: Union[bool, str] = True
+    filter: bool | str = True
     persistAuthorization: bool = True
 
 
 class EmailSettings(PyBaseSettings):
-    FROM_EMAIL: str = "Clean Template <example@clean.ru>"
-    HOST: Optional[str] = None
-    PORT: Optional[str] = None
-    USERNAME: Optional[str] = None
-    PASSWORD: Optional[str] = None
-    BACKEND: Optional[str] = None
-    TIMEOUT: Optional[int] = 30
-    USE_TLS: Optional[bool] = None
-    USE_SSL: Optional[bool] = None
-    SSL_KEYFILE: Optional[str] = None
-    SSL_CERTFILE: Optional[str] = None
+    FROM_EMAIL: str = "Clena Template <clean@template.com>"
+    HOST: str | None = None
+    PORT: str | None = None
+    USERNAME: str | None = None
+    PASSWORD: str | None = None
+    BACKEND: str = "src.service.mail.EmailConsoleBackend"
+    TIMEOUT: int | None = 30
+    USE_TLS: bool | None = None
+    USE_SSL: bool | None = None
+    SSL_KEYFILE: str | None = None
+    SSL_CERTFILE: str | None = None
 
     model_config = get_model_config("SMTP_")
 
@@ -71,9 +72,9 @@ class RedisSettings(PyBaseSettings):
     HOST: str = "localhost"
     PORT: int = 6379
     DATA_DB: int = 2
-    LOG_DB: Optional[int] = None
+    LOG_DB: int | None = None
     CACHE_DB: int = 4
-    BACKEND: Optional[str] = None
+    BACKEND: str | None = None
 
     @property
     def URL(self):
@@ -84,40 +85,47 @@ class RedisSettings(PyBaseSettings):
 
 class LogSettings(PyBaseSettings):
     LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "DEBUG"
-    STORAGE_HANDLER: str = "src.logs.handlers.StorageHandler"
-    STORAGE_PATH: str = "src.logs.storage.RedisStorage"
-    DIR: Path = BASE_DIR / "logs"
-    MAX_FILE_SIZE: int = BytesTo.ONE_MB * 10
-    CHECK_TIMEOUT: int = SecondsTo.ONE_MINUTE * 30
-    WRITER_PATH: str = "src.logs.writer.RotationFileWriter"
 
 
 class AuthSettings(PyBaseSettings):
-    JWT_ALGORITHM: str = "HS256"
-    JWT_AUDIENCE: list[str] = ["CleanTemplate:auth"]
-    JWT_ACCESS_TOKEN_LIFETIME: int = SecondsTo.ONE_HOUR
-    JWT_REFRESH_TOKEN_LIFETIME: int = SecondsTo.ONE_WEEK * 2
-    RESET_TOKEN_LIFETIME: int = SecondsTo.ONE_MINUTE * 15
-    CONFIRM_TOKEN_LIFETIME: int = SecondsTo.ONE_HOUR
-    CHANGE_TOKEN_LIFETIME: int = SecondsTo.ONE_HOUR
     SECRET: str
-    COOKIE_NAME: str = "c_token"
-    COOKIE_MAX_AGE: int = SecondsTo.ONE_HOUR
-    COOKIE_DOMAIN: str = "localhost"
-    COOKIE_SECURE: bool = True
-    COOKIE_HTTPONLY: bool = True
-    COOKIE_SAMESITE: str = "lax"
     PASSWORD_VALIDATORS: list[str] = [
         "src.service.validators.password.MinLengthPasswordValidator",
         "src.service.validators.password.NumericPasswordValidator",
         "src.service.validators.password.CommonPasswordValidator",
     ]
+    # Cookies
+    COOKIE_NAME: str = "teampay_sid"
+    COOKIE_MAX_AGE: int = SecondsTo.ONE_WEEK * 4
+    COOKIE_DOMAIN: str = "localhost"
+    COOKIE_SECURE: bool = True
+    COOKIE_HTTPONLY: bool = True
+    COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
+    # Session
+    SESSION_LIFETIME: int = SecondsTo.ONE_WEEK * 6
+    # JWT
+    JWT_ALGORITHM: str = "HS256"
+    JWT_AUDIENCE: list[str] = ["CleanTemplate:auth"]
+    JWT_ACCESS_TOKEN_LIFETIME: int = SecondsTo.ONE_HOUR
+    JWT_REFRESH_TOKEN_LIFETIME: int = SecondsTo.ONE_WEEK * 2
+    TOKEN_ENCRYPTION_KEY: str = Field(..., pattern=r"^[0-9a-fA-F]{64}$")
+    RESET_TOKEN_LIFETIME: int = SecondsTo.ONE_MINUTE * 15
+    CONFIRM_TOKEN_LIFETIME: int = SecondsTo.ONE_HOUR
+    CHANGE_TOKEN_LIFETIME: int = SecondsTo.ONE_HOUR
 
     model_config = get_model_config("AUTH_")
 
 
 class CacheSettings(PyBaseSettings):
     DEFAULT_EXPIRE: int = SecondsTo.ONE_MINUTE
+
+
+class TelegramSettings(PyBaseSettings):
+    LOGGER_GROUP_ID: int
+    LOGGER_REMOTE_URL: str
+    LOGGER_REMOTE_API_TOKEN: str
+
+    model_config = get_model_config("TG_")
 
 
 class CORSSettings(PyBaseSettings):
@@ -130,21 +138,27 @@ class CORSSettings(PyBaseSettings):
 
 
 class BaseSettings(PyBaseSettings):
+    DEBUG: bool = False
+    ENV_STATE: Literal["DEVELOP", "PRODUCTION", "TEST"] | None
+
+    PROJECT_NAME: str = "Clean Template"
+    PROJECT_VERSION: str = "3.0"
+
+    PROTOCOL: str
+    DOMAIN: str
+
     BASE_DIR: Path = BASE_DIR
-    PROJECT_NAME: str = "FastAPI Clean Template"
     MEDIA_URL: Path = Path("/media/")
     ABSOLUTE_MEDIA_ROOT: Path = BASE_DIR / "media/"
-    PROJECT_VERSION: str = "0.1"
-    ENV_STATE: Optional[Literal["DEVELOP", "PRODUCTION", "TEST"]]
-    DEBUG: bool = False
 
     SWAGGER: SwaggerSettings = SwaggerSettings()
     DB: DatabaseSettings = DatabaseSettings()
     REDIS: RedisSettings = RedisSettings()
     LOG: LogSettings = LogSettings()
-    EMAIL: EmailSettings = EmailSettings()  # type: ignore
-    AUTH: AuthSettings = AuthSettings()  # type: ignore
     CORS: CORSSettings = CORSSettings()
     CACHE: CacheSettings = CacheSettings()
+    TG: TelegramSettings = TelegramSettings()  # type: ignore
+    EMAIL: EmailSettings = EmailSettings()  # type: ignore
+    AUTH: AuthSettings = AuthSettings()  # type: ignore
 
     model_config = get_model_config("")

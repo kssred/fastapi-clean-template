@@ -1,7 +1,8 @@
+from collections.abc import Awaitable, Callable
 from functools import wraps
 from inspect import Parameter, Signature, isawaitable, iscoroutinefunction
 from logging import getLogger
-from typing import Awaitable, Callable, Optional, ParamSpec, TypeVar, Union, cast
+from typing import ParamSpec, TypeVar, cast
 
 from fastapi import Request, Response, status
 from fastapi.concurrency import run_in_threadpool
@@ -33,14 +34,14 @@ def _augment_signature(signature: Signature, *extra: Parameter) -> Signature:
 
 # Её нормально/адекватно не уменьшить из-за типизации
 def cache(
-    expire: Optional[Union[int, SecondsTo, Callable]] = None,
-    coder: Optional[type[CacheCoderABC]] = None,
-    key_builder: Optional[KeyBuilder] = None,
+    expire: int | SecondsTo | Callable | None = None,
+    coder: type[CacheCoderABC] | None = None,
+    key_builder: KeyBuilder | None = None,
     namespace: str = "",
     injected_dependency_namespace: str = "__cache",
 ) -> Callable[
     [Callable[PARAM, Awaitable[RETURN_TYPE]]],
-    Callable[PARAM, Awaitable[Union[RETURN_TYPE, Response]]],
+    Callable[PARAM, Awaitable[RETURN_TYPE | Response]],
 ]:
     injected_request = Parameter(
         name=f"{injected_dependency_namespace}_request",
@@ -55,7 +56,7 @@ def cache(
 
     def wrapper(
         func: Callable[PARAM, Awaitable[RETURN_TYPE]],
-    ) -> Callable[PARAM, Awaitable[Union[RETURN_TYPE, Response]]]:
+    ) -> Callable[PARAM, Awaitable[RETURN_TYPE | Response]]:
         wrapped_signature = get_typed_signature(func)
         to_inject: list[Parameter] = []
         request_param = locate_param(wrapped_signature, injected_request, to_inject)
@@ -65,7 +66,7 @@ def cache(
         @wraps(func)
         async def inner(
             *args: PARAM.args, **kwargs: PARAM.kwargs
-        ) -> Union[RETURN_TYPE, Response]:
+        ) -> RETURN_TYPE | Response:
             nonlocal expire
             nonlocal coder
             nonlocal key_builder
@@ -82,8 +83,8 @@ def cache(
                     return await run_in_threadpool(func, *args, **kwargs)  # type: ignore[arg-type]
 
             copy_kwargs = kwargs.copy()
-            request: Optional[Request] = copy_kwargs.pop(request_param.name, None)  # type: ignore[assignment]
-            response: Optional[Response] = copy_kwargs.pop(response_param.name, None)  # type: ignore[assignment]
+            request: Request | None = copy_kwargs.pop(request_param.name, None)  # type: ignore[assignment]
+            response: Response | None = copy_kwargs.pop(response_param.name, None)  # type: ignore[assignment]
 
             if is_request_uncacheable(request):
                 return await ensure_async_func(*args, **kwargs)

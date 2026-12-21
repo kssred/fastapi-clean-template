@@ -1,7 +1,7 @@
 import asyncio
 from logging import getLogger
 from pathlib import Path
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 from src.core.config import settings
 from src.exceptions import ProjectException
@@ -19,7 +19,7 @@ class InvalidFile(ProjectException):
 class FileResource:
     """Класс для работы с файлами"""
 
-    def __init__(self, posix_path: Path, file: Path, field: "FileField"):
+    def __init__(self, posix_path: Path, file: Path, field: FileField):
         self._posix_path = posix_path
         self._file = file
         self._field = field
@@ -40,9 +40,9 @@ class FileResource:
 
         try:
             await asyncio.to_thread(self._file.unlink)
-        except OSError as e:
-            logger.warning("Ошибка при удалении файла", exc_info=e)
-            raise e
+        except OSError:
+            logger.exception("Ошибка при удалении файла")
+            raise
 
     @property
     def file(self) -> Path:
@@ -53,7 +53,7 @@ class FileResource:
         return self._file.name
 
     @property
-    def media_url(self) -> Optional[str]:
+    def media_url(self) -> str | None:
         if len(str(self._posix_path)) > 1:
             return (settings.MEDIA_URL / self._posix_path).as_posix()
 

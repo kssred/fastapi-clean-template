@@ -1,13 +1,17 @@
-from email import generator, encoders, charset as charset_module
+# type: ignore
+
+from collections.abc import Iterable
+from email import charset as charset_module
+from email import encoders, generator
 from email.mime.base import MIMEBase
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formatdate, make_msgid
-from io import StringIO, BytesIO
+from io import BytesIO, StringIO
 from mimetypes import guess_type
 from os import PathLike
 from pathlib import Path
-from typing import Iterable, Optional, Any, Union
+from typing import Any
 
 from src.core.config import settings
 
@@ -35,7 +39,7 @@ utf8_charset_qp.body_encoding = charset_module.QP
 
 DEFAULT_MIME_TYPE = "application/octet-stream"
 
-RecipientsType = Union[list[str], tuple[str, ...]]
+RecipientsType = list[str] | tuple[str, ...]
 
 
 class MIMEMixin:
@@ -55,7 +59,7 @@ class MIMEMixin:
 
 
 class SafeMIMEText(MIMEMixin, MIMEText):
-    def __init__(self, _text, _subtype: str = "plain", _charset: Optional[str] = None):
+    def __init__(self, _text, _subtype: str = "plain", _charset: str | None = None):
         self.encoding = _charset
         MIMEText.__init__(self, _text, _subtype=_subtype, _charset=_charset)
 
@@ -87,12 +91,12 @@ class EmailMessage:
         to: RecipientsType,
         subject: str = "",
         body: str = "",
-        from_email: Optional[str] = None,
-        bcc: Optional[RecipientsType] = None,
-        cc: Optional[RecipientsType] = None,
-        attachments: Optional[list[tuple[str | MIMEBase, Any, str] | None]] = None,
-        headers: Optional[dict] = None,
-        reply_to: Optional[RecipientsType] = None,
+        from_email: str | None = None,
+        bcc: RecipientsType | None = None,
+        cc: RecipientsType | None = None,
+        attachments: list[tuple[str | MIMEBase, Any, str] | None] | None = None,
+        headers: dict | None = None,
+        reply_to: RecipientsType | None = None,
     ):
         self.to = to
         self.subject = subject
@@ -136,11 +140,12 @@ class EmailMessage:
 
     def attach(
         self,
-        filename: Union[str, MIMEBase, None] = None,
-        content: Union[str, bytes, None] = None,
-        mimetype: Optional[str] = None,
+        filename: str | MIMEBase | None = None,
+        content: str | bytes | None = None,
+        mimetype: str | None = None,
     ) -> None:
         """Прикрепить файл к сообщению"""
+
         if isinstance(filename, MIMEBase):
             if content or mimetype:
                 raise ValueError(
@@ -150,19 +155,19 @@ class EmailMessage:
             raise ValueError("Значение для content должно быть передано")
 
         attachment_mimetype = mimetype or guess_type(filename)[0] or DEFAULT_MIME_TYPE
-        basetype, subtype = attachment_mimetype.split("/", 1)
+        basetype, _subtype = attachment_mimetype.split("/", 1)
 
-        if basetype == "text":
-            if isinstance(content, bytes):
-                try:
-                    content = content.decode()
-                except UnicodeDecodeError:
-                    attachment_mimetype = DEFAULT_MIME_TYPE
+        if basetype == "text" and isinstance(content, bytes):
+            try:
+                content = content.decode()
+            except UnicodeDecodeError:
+                attachment_mimetype = DEFAULT_MIME_TYPE
 
         self.attachments.append((filename, content, attachment_mimetype))
 
-    def attach_file(self, path: PathLike, mimetype: Optional[str] = None) -> None:
+    def attach_file(self, path: PathLike, mimetype: str | None = None) -> None:
         """Прикрепить файл из файловой системы ОС к сообщению"""
+
         file_path = Path(path)
         content = file_path.read_bytes()
 
@@ -177,6 +182,7 @@ class EmailMessage:
         self, message: SafeMIMEText | SafeMIMEMultipart
     ) -> SafeMIMEText | SafeMIMEMultipart:
         """Создаёт и добавляет к message все добавленные вложения"""
+
         if self.attachments:
             body_msg = message
             message = SafeMIMEMultipart(_subtype="mixed", encoding=self.encoding)
@@ -186,16 +192,16 @@ class EmailMessage:
             for attachment in self.attachments:
                 if isinstance(attachment, MIMEBase):
                     message.attach(attachment)
-                # TODO подумать надо ли такое
                 else:
                     message.attach(self._create_attachment(*attachment))
 
         return message
 
     def _create_attachment(
-        self, filename: str, content, mimetype: Optional[str] = None
+        self, filename: str, content, mimetype: str | None = None
     ) -> MIMEBase:
         """Создаёт вложение, которое можно отправлять по emails"""
+
         attachment = self._create_mime_attachment(content, mimetype)
         if filename:
             file_header = ("utf-8", "", filename)
@@ -207,6 +213,7 @@ class EmailMessage:
 
     def _create_mime_attachment(self, content, mimetype: str) -> MIMEBase:
         """Создаёт вложение в MIME классе"""
+
         basetype, subtype = mimetype.split("/", 1)
 
         if basetype == "text":
@@ -222,7 +229,7 @@ class EmailMessage:
         self,
         message: MIMEBase,
         header_name: str,
-        values: Optional[Iterable[str | int]] = None,
+        values: Iterable[str | int] | None = None,
     ) -> None:
         """
         Добавляет заголовок к сообщению
@@ -231,6 +238,7 @@ class EmailMessage:
         :param header_name: Название заголовка
         :param values: Список значений. Установит их, если значений нет в self.extra_headers
         """
+
         if values:
             try:
                 value = self.extra_headers[header_name]
@@ -241,6 +249,7 @@ class EmailMessage:
     @property
     def recipients(self) -> list[str]:
         """Список получателей"""
+
         return [email for email in (self.to + self.bcc + self.cc) if email]
 
 
@@ -254,13 +263,13 @@ class EmailMultiAlternatives(EmailMessage):
         to: list[str],
         subject: str = "",
         body: str = "",
-        from_email: Optional[str] = None,
-        bcc: Optional[list[str]] = None,
-        cc: Optional[list[str]] = None,
-        attachments: Optional[list[tuple[str | MIMEBase, Any, str] | None]] = None,
-        headers: Optional[dict] = None,
-        reply_to: Optional[list[str]] = None,
-        alternatives: Optional[list] = None,
+        from_email: str | None = None,
+        bcc: list[str] | None = None,
+        cc: list[str] | None = None,
+        attachments: list[tuple[str | MIMEBase, Any, str] | None] | None = None,
+        headers: dict | None = None,
+        reply_to: list[str] | None = None,
+        alternatives: list | None = None,
     ):
         super().__init__(
             to, subject, body, from_email, bcc, cc, attachments, headers, reply_to
@@ -272,6 +281,7 @@ class EmailMultiAlternatives(EmailMessage):
 
     def attach_alternative(self, content, mimetype) -> None:
         """Добавляет альтернативный вид письма"""
+
         self.alternatives.append((content, mimetype))
 
     def _create_message(
@@ -283,6 +293,7 @@ class EmailMultiAlternatives(EmailMessage):
         self, message: SafeMIMEText | SafeMIMEMultipart
     ) -> SafeMIMEText | SafeMIMEMultipart:
         """Создаёт альтернативные представления письма в MIMEMultipart"""
+
         if self.alternatives:
             message_body = message
             message = SafeMIMEMultipart(

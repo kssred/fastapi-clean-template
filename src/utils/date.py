@@ -1,6 +1,5 @@
 from calendar import monthrange
 from datetime import date, datetime, timedelta
-from typing import Union
 
 
 def get_month_start_end(date_: date) -> tuple[date, date]:
@@ -17,12 +16,9 @@ def get_month_start_end(date_: date) -> tuple[date, date]:
     return start_of_month, end_of_month
 
 
-def is_last_month_day(day: Union[date, datetime]) -> bool:
+def is_last_month_day(day: date | datetime) -> bool:
     """Проверяет последний ли день месяца"""
 
     last_month_day = monthrange(day.year, day.month)[1]
 
-    if last_month_day != day.day:
-        return False
-
-    return True
+    return last_month_day == day.day

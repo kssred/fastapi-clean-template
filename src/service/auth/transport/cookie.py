@@ -1,4 +1,4 @@
-from typing import Literal, Optional
+from typing import Literal
 
 from fastapi import Response, status
 from fastapi.security import APIKeyCookie
@@ -12,39 +12,40 @@ from .base import TransportABC
 class CookieTransport(TransportABC):
     def __init__(
         self,
-        cookie_name: str = "c_token",
-        cookie_max_age: Optional[int] = None,
+        cookie_name: str | None = None,
+        cookie_max_age: int | None = None,
         cookie_path: str = "/",
-        cookie_domain: Optional[str] = None,
+        cookie_domain: str | None = None,
         cookie_secure: bool = True,
         cookie_httponly: bool = True,
-        cookie_samesite: Literal["lax", "strict", "none"] = "lax",
+        cookie_samesite: Literal["lax", "strict", "none"] | None = None,
     ):
-        self.cookie_name = cookie_name
-        self.cookie_max_age = (
-            cookie_max_age
-            if cookie_max_age
-            else settings.AUTH.JWT_REFRESH_TOKEN_LIFETIME
-        )
+        self.cookie_name = cookie_name or settings.AUTH.COOKIE_NAME
+        self.cookie_max_age = cookie_max_age or settings.AUTH.COOKIE_MAX_AGE
         self.cookie_path = cookie_path
-        self.cookie_domain = cookie_domain
-        self.cookie_secure = cookie_secure
-        self.cookie_httponly = cookie_httponly
-        self.cookie_samesite: Literal["lax", "strict", "none"] = cookie_samesite
+        self.cookie_domain = cookie_domain or settings.AUTH.COOKIE_DOMAIN
+        self.cookie_secure = cookie_secure or settings.AUTH.COOKIE_SECURE
+        self.cookie_httponly = cookie_httponly or settings.AUTH.COOKIE_HTTPONLY
+        self.cookie_samesite: Literal["lax", "strict", "none"] = (
+            cookie_samesite or settings.AUTH.COOKIE_SAMESITE
+        )
+
         self.scheme = APIKeyCookie(name=self.cookie_name, auto_error=False)
 
     async def get_login_response(
-        self, token: str, refresh_token: Optional[str] = None
+        self, token: str, refresh_token: str | None = None
     ) -> Response:
         response = Response(status_code=status.HTTP_204_NO_CONTENT)
+
         return self._set_login_cookie(response, token, refresh_token)
 
     async def get_logout_response(self) -> Response:
         response = Response(status_code=status.HTTP_204_NO_CONTENT)
+
         return self._set_logout_cookie(response)
 
     def _set_login_cookie(
-        self, response: Response, token: str, refresh_token: Optional[str] = None
+        self, response: Response, token: str, refresh_token: str | None = None
     ) -> Response:
         response.set_cookie(
             key=self.cookie_name,

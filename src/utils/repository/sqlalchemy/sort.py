@@ -1,22 +1,20 @@
-from typing import Any, Literal, NotRequired, Optional, TypedDict, TypeVar, Union
+from typing import Any, Literal, NotRequired, TypedDict
 
 from sqlalchemy import ColumnElement, Select, asc, desc
 from sqlalchemy.orm import DeclarativeBase, InstrumentedAttribute
 
 from .exceptions import BadSortFormat
 
-QT = TypeVar("QT", bound=tuple)
-
 SORT_ASCENDING = "asc"
 SORT_DESCENDING = "desc"
 
 
 class SortDict(TypedDict):
-    model: Optional[type[DeclarativeBase]]
+    model: type[DeclarativeBase] | None
     field: NotRequired[str]
     function: NotRequired[ColumnElement[Any]]
     direction: Literal["asc", "desc"]
-    nulls: Optional[Literal["last", "first"]]
+    nulls: Literal["last", "first"] | None
 
 
 class Sort:
@@ -33,7 +31,7 @@ class Sort:
         try:
             direction = sort_spec["direction"]
         except KeyError:
-            raise BadSortFormat("`field` и `direction` обязательные атрибуты")
+            raise BadSortFormat("`field` и `direction` обязательные атрибуты") from None
 
         if direction not in [SORT_ASCENDING, SORT_DESCENDING]:
             raise BadSortFormat(f"Направление {direction} не валидное")
@@ -55,18 +53,15 @@ class Sort:
         if self.field_name:
             field_name = self.field_name
             if self.model:
-                field: Union[str, InstrumentedAttribute, ColumnElement[Any]] = getattr(
+                field: str | InstrumentedAttribute | ColumnElement[Any] = getattr(
                     self.model, field_name
                 )
             else:
                 field = field_name
         else:
-            field = self.function
+            field = self.function  # type: ignore
 
-        if direction == SORT_DESCENDING:
-            sort_fnc = desc(field)
-        else:
-            sort_fnc = asc(field)
+        sort_fnc = desc(field) if direction == SORT_DESCENDING else asc(field)
 
         if self.nulls == "last":
             return sort_fnc.nullslast()
@@ -83,7 +78,7 @@ def get_named_models(sorts):
     return models
 
 
-def apply_sorts(query: Select[QT], sort_spec: list[SortDict]) -> Select[QT]:
+def apply_sorts[QT: tuple](query: Select[QT], sort_spec: list[SortDict]) -> Select[QT]:
     """
     Применить сортировку
 
@@ -103,6 +98,6 @@ def apply_sorts(query: Select[QT], sort_spec: list[SortDict]) -> Select[QT]:
     sqlalchemy_sorts = [sort.format_for_sqlalchemy(query) for sort in sorts]
 
     if sqlalchemy_sorts:
-        query = query.order_by(*sqlalchemy_sorts)
+        query = query.order_by(*sqlalchemy_sorts)  # type: ignore
 
     return query

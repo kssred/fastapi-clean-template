@@ -1,33 +1,26 @@
 from datetime import datetime
-from typing import Optional
 from uuid import UUID
 
 from pydantic import EmailStr, Field, HttpUrl
 
-from src.core.types.user import GenderType
 from src.schemas.base import BaseSchema
 
 
 class UserReadSchema(BaseSchema):
     id: UUID
-    first_name: str
-    email: Optional[EmailStr]
-    gender: GenderType
+    email: EmailStr
     is_verified: bool
     created_at: datetime
     updated_at: datetime
 
 
 class UserCreateSchema(BaseSchema):
-    first_name: str
-    email: str
+    email: EmailStr
     password: str
-    gender: GenderType
 
 
 class UserUpdateSchema(BaseSchema):
-    first_name: Optional[str] = Field(None, max_length=100)
-    gender: GenderType
+    email: EmailStr | None = Field(default=None)
 
 
 class UserPasswordChangeSchema(BaseSchema):

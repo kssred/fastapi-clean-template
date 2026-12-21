@@ -1,60 +1,84 @@
 from src.core.config import settings
 
+LOG_LEVEL = settings.LOG.LEVEL if settings.ENV_STATE == "PRODUCTION" else "DEBUG"
+
+if settings.ENV_STATE == "PRODUCTION":
+    handler = {
+        "level": LOG_LEVEL,
+        "class": "logging.StreamHandler",
+        "stream": "ext://sys.stdout",
+        "formatter": "json",
+        "filters": ["request_id"],
+    }
+else:
+    handler = {
+        "level": "DEBUG",
+        "class": "logging.StreamHandler",
+        "stream": "ext://sys.stdout",
+        "formatter": "default",
+        "filters": ["request_id"],
+    }
+
 LOG_CONFIG = {
     "version": 1,
     "disable_existing_loggers": False,
+    "filters": {
+        "request_id": {
+            "()": "src.logs.context.RequestContextFilter",
+        },
+    },
     "formatters": {
+        "default": {
+            "()": "src.logs.formatter.ColorFormatter",
+        },
         "json": {
             "()": "src.logs.formatter.JSONLogFormatter",
-            "pii_patterns": [
-                "password",
-            ],
-            "exclude_patterns": [
-                "file",
-            ],
+            "app_name": settings.PROJECT_NAME,
+            "app_env": settings.ENV_STATE,
         },
     },
     "handlers": {
-        "console": {
-            "level": "DEBUG",
-            "class": "logging.StreamHandler",
-            "stream": "ext://sys.stdout",
+        "console": handler,
+        "null": {
+            "class": "logging.NullHandler",
         },
-        "storage": {
-            "formatter": "json",
-            "class": "src.logs.handlers.StorageHandler",
-        },
+    },
+    "root": {
+        "level": LOG_LEVEL,
+        "handlers": ["console"],
     },
     "loggers": {
-        "src": {
-            "handlers": ["console", "storage"],
-            "level": settings.LOG.LEVEL,
-            "propagate": False,
-        },
-        "src.logs.tasks": {
-            "handlers": ["console"],
-            "level": "ERROR",
-            "propagate": False,
-        },
-        "src.logs.writer": {
-            "handlers": ["console"],
-            "level": "ERROR",
-            "propagate": False,
-        },
-        "celery": {
-            "handlers": ["console", "storage"],
-            "level": "INFO",
-            "propagate": False,
-        },
-        "celery.app": {
-            "handlers": ["console"],
-            "level": "INFO",
-            "propagate": False,
-        },
-        "celery.worker": {
-            "handlers": ["console"],
-            "level": "INFO",
-            "propagate": False,
-        },
+        name: {
+            "handlers": [],
+            "level": "NOTSET",
+            "propagate": True,
+        }
+        for name in (
+            "__main__",
+            "src",
+            "celery",
+            "uvicorn",
+            "uvicorn.error",
+            "gunicorn",
+            "gunicorn.error",
+            "gunicorn.http",
+            "gunicorn.http.wsgi",
+        )
     },
 }
+
+
+for logger in [
+    "uvicorn",
+    "uvicorn.access",
+    "uvicorn.error",
+    "gunicorn",
+    "gunicorn.access",
+    "gunicorn.error",
+    "gunicorn.http",
+    "gunicorn.http.wsgi",
+]:
+    LOG_CONFIG["loggers"][logger] = {
+        "handlers": [],
+        "propagate": False,
+    }

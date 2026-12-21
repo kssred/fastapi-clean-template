@@ -1,5 +1,6 @@
 import hashlib
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from starlette.requests import Request
 from starlette.responses import Response
@@ -9,8 +10,8 @@ def default_key_builder(
     func: Callable[..., Any],
     namespace: str = "",
     *,
-    request: Optional[Request] = None,
-    response: Optional[Response] = None,
+    request: Request | None = None,
+    response: Response | None = None,
     args: tuple[Any, ...],
     kwargs: dict[str, Any],
 ) -> str:

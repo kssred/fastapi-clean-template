@@ -1,8 +1,10 @@
+from collections.abc import Iterable
 from pickle import dumps, loads
-from typing import Any, Iterable, NamedTuple, Type, TypeVar
+from typing import Any, NamedTuple, TypeVar
 
 from redis import RedisError
 from redis.asyncio import Redis
+from redis.maint_notifications import MaintNotificationsConfig
 
 from src.core.config import settings
 from src.utils.repository import KeyValueRepositoryABC
@@ -13,13 +15,14 @@ T = TypeVar("T", bound=NamedTuple)
 
 class RedisRepository(KeyValueRepositoryABC[T]):
     base_key: str
-    model: Type[T]
+    model: type[T]
 
     def __init__(self) -> None:
         self.redis = Redis(
             host=settings.REDIS.HOST,
             port=settings.REDIS.PORT,
             db=settings.REDIS.DATA_DB,
+            maint_notifications_config=MaintNotificationsConfig(enabled=False),
         )
 
     async def get(self, key: str) -> T:
@@ -27,7 +30,7 @@ class RedisRepository(KeyValueRepositoryABC[T]):
         if result is None:
             raise NoResultFound
 
-        model: T = loads(result)
+        model: T = loads(result)  # type: ignore
         return model
 
     async def exists(self, key: str) -> bool:
@@ -46,8 +49,8 @@ class RedisRepository(KeyValueRepositoryABC[T]):
         values = await self.redis.mget(*keys)
 
         result = []
-        for key, value in zip(keys, values):
-            model: Iterable = loads(value)
+        for key, value in zip(keys, values, strict=True):
+            model: Iterable = loads(value)  # type: ignore
             result.append({key.decode(): model})  # type: ignore
 
         return result
@@ -58,8 +61,8 @@ class RedisRepository(KeyValueRepositoryABC[T]):
         value_str = dumps(data)
         try:
             await self.redis.set(f"{self.base_key}:{key}", value_str, ex=ex)
-        except RedisError:
-            raise RepositoryException("Ошибка при добавлении")
+        except RedisError as e:
+            raise RepositoryException("Ошибка при добавлении") from e
 
         return data
 
@@ -69,7 +72,7 @@ class RedisRepository(KeyValueRepositoryABC[T]):
         ex = kwargs.get("ex")
 
         value_str = await self.redis.get(f"{self.base_key}:{key}")
-        model: T = loads(value_str)
+        model: T = loads(value_str)  # type: ignore
         value_dict = model._asdict()
 
         for field_name in fields:
@@ -79,18 +82,23 @@ class RedisRepository(KeyValueRepositoryABC[T]):
 
         try:
             await self.redis.set(f"{self.base_key}:{key}", updated_data, ex)
-        except RedisError:
-            raise RepositoryException("Ошибка при обновлении")
+        except RedisError as e:
+            raise RepositoryException("Ошибка при обновлении") from e
 
         return self.model(**value_dict)  # type: ignore
 
     async def delete(self, key: str, **kwargs) -> None:
         try:
             await self.redis.delete(f"{self.base_key}:{key}")
-        except RedisError:
-            raise RepositoryException("Ошибка при удалении")
+        except RedisError as e:
+            raise RepositoryException("Ошибка при удалении") from e
 
     @classmethod
     async def check_connection(cls) -> None:
-        redis = Redis(host=settings.REDIS.HOST, port=settings.REDIS.PORT, db=0)
+        redis = Redis(
+            host=settings.REDIS.HOST,
+            port=settings.REDIS.PORT,
+            db=0,
+            maint_notifications_config=MaintNotificationsConfig(enabled=False),
+        )
         await redis.ping()

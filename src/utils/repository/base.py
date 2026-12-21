@@ -1,17 +1,14 @@
 from abc import ABC, abstractmethod
-from typing import Any, Generic, Iterable, Literal, Optional, Sequence, TypeVar
-
-from src.core.types import ID
-
-MODEL = TypeVar("MODEL")
+from collections.abc import Iterable, Sequence
+from typing import Any, Literal
 
 
-class RepositoryABC(Generic[MODEL, ID], ABC):
+class RepositoryABC[MODEL, ID](ABC):
     @abstractmethod
     async def find_all(
         self,
-        order_by: Optional[list[str]] = None,
-        load_fields: Optional[list[str]] = None,
+        order_by: list[str] | None = None,
+        load_fields: list[str] | None = None,
     ) -> list[MODEL]:
         """
         Найти все записи
@@ -23,9 +20,7 @@ class RepositoryABC(Generic[MODEL, ID], ABC):
         raise NotImplementedError()
 
     @abstractmethod
-    async def get_by_id(
-        self, id_: ID, load_fields: Optional[list[str]] = None
-    ) -> MODEL:
+    async def get_by_id(self, id_: ID, load_fields: list[str] | None = None) -> MODEL:
         """
         Найти одну запись по её ID
 
@@ -39,7 +34,7 @@ class RepositoryABC(Generic[MODEL, ID], ABC):
         raise NotImplementedError()
 
     @abstractmethod
-    async def get(self, *, load_fields: Optional[list[str]] = None, **filters) -> MODEL:
+    async def get(self, *, load_fields: list[str] | None = None, **filters) -> MODEL:
         """
         Найти одну запись уникальным фильтрам
 
@@ -54,8 +49,8 @@ class RepositoryABC(Generic[MODEL, ID], ABC):
 
     @abstractmethod
     async def get_or_none(
-        self, *, load_fields: Optional[list[str]] = None, **filters
-    ) -> Optional[MODEL]:
+        self, *, load_fields: list[str] | None = None, **filters
+    ) -> MODEL | None:
         """
         Найти одну запись уникальным фильтрам или ничего
 
@@ -80,8 +75,8 @@ class RepositoryABC(Generic[MODEL, ID], ABC):
     async def filter(
         self,
         *,
-        order_by: Optional[list[str]] = None,
-        load_fields: Optional[list[str]] = None,
+        order_by: list[str] | None = None,
+        load_fields: list[str] | None = None,
         **filters,
     ) -> list[MODEL]:
         """
@@ -100,8 +95,8 @@ class RepositoryABC(Generic[MODEL, ID], ABC):
         *,
         limit: int,
         offset: int,
-        load_fields: Optional[list[str]] = None,
-        order_by: Optional[list[str]] = None,
+        load_fields: list[str] | None = None,
+        order_by: list[str] | None = None,
         **filters,
     ):
         """
@@ -115,13 +110,12 @@ class RepositoryABC(Generic[MODEL, ID], ABC):
         """
         raise NotImplementedError()
 
-
     @abstractmethod
     async def bulk_create(
         self,
         data: Sequence[dict[str, Any]],
-        on_conflict: Optional[Literal["do_nothing"]] = None,
-        index_elements: Optional[Sequence[str]] = None,
+        on_conflict: Literal["do_nothing"] | None = None,
+        index_elements: Sequence[str] | None = None,
         render_nulls: bool = False,
         **kwargs,
     ) -> None:
@@ -155,7 +149,7 @@ class RepositoryABC(Generic[MODEL, ID], ABC):
         self,
         data: Sequence[dict],
         index_elements: Sequence[str],
-        returning: Optional[Sequence[str]] = None,
+        returning: Sequence[str] | None = None,
     ) -> Sequence[MODEL]:
         """
         Создаёт записи или получает, если она создана
@@ -175,7 +169,7 @@ class RepositoryABC(Generic[MODEL, ID], ABC):
         self,
         data: Sequence[dict[str, Any]],
         index_elements: Sequence[str],
-        returning: Optional[Sequence[str]] = None,
+        returning: Sequence[str] | None = None,
         **kwargs,
     ) -> Sequence[MODEL]:
         """
@@ -195,7 +189,7 @@ class RepositoryABC(Generic[MODEL, ID], ABC):
         self,
         data: Sequence[dict[str, Any]],
         index_elements: Sequence[str],
-        returning: Optional[Sequence[str]] = None,
+        returning: Sequence[str] | None = None,
         render_nulls: bool = False,
         **kwargs,
     ) -> Sequence[MODEL]:
@@ -285,7 +279,7 @@ class RepositoryABC(Generic[MODEL, ID], ABC):
         raise NotImplementedError()
 
 
-class KeyValueRepositoryABC(Generic[MODEL], ABC):
+class KeyValueRepositoryABC[MODEL](ABC):
     base_key: str
 
     @abstractmethod

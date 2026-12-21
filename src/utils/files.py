@@ -1,7 +1,7 @@
+from collections.abc import AsyncGenerator
 from copy import deepcopy
 from io import BytesIO, IOBase
 from os import PathLike
-from typing import AsyncGenerator, Union
 
 import aiofiles
 import magic
@@ -11,7 +11,7 @@ from src.utils.asyncio import run_in_threadpool
 
 async def read_chunks_from_file(
     file_path: PathLike, chunk_size: int
-) -> AsyncGenerator[bytes, None]:
+) -> AsyncGenerator[bytes]:
     """
     Асинхронно и "пачками" читать данные из файла
 
@@ -24,9 +24,7 @@ async def read_chunks_from_file(
             yield chunk
 
 
-async def read_chunks_from_io(
-    io: IOBase, chunk_size: int
-) -> AsyncGenerator[bytes, None]:
+async def read_chunks_from_io(io: IOBase, chunk_size: int) -> AsyncGenerator[bytes]:
     """
     Асинхронно и "пачками" читать данные из IO-объекта
 
@@ -38,14 +36,11 @@ async def read_chunks_from_io(
         yield chunk
 
 
-def detect_mime_type(data: Union[BytesIO, bytes]) -> str:
-    if not isinstance(data, bytes):
-        bytes_ = deepcopy(data).getvalue()
-    else:
-        bytes_ = data
+def detect_mime_type(data: BytesIO | bytes) -> str:
+    bytes_ = deepcopy(data).getvalue() if not isinstance(data, bytes) else data
 
     try:
         mimetype = magic.from_buffer(bytes_, mime=True)
         return mimetype
     except Exception as e:
-        raise ValueError(f"Ошибка при определении MIME type: {e}")
+        raise ValueError("Ошибка при определении MIME type") from e

@@ -28,9 +28,11 @@ async_session_maker = async_sessionmaker(
 class BaseModel(DeclarativeBase):
     type_annotation_map = {
         dict: JSONB,
+        list[dict]: JSONB,
+        list: JSONB,
     }
     repr_cols_num = 3
-    repr_cols = tuple()
+    repr_cols = ()
     metadata = MetaData()
 
     def __repr__(self):
@@ -44,4 +46,4 @@ class BaseModel(DeclarativeBase):
         return f"<{self.__class__.__name__} {', '.join(cols)}>"
 
 
-BASE_MODEL = TypeVar("BASE_MODEL", covariant=True, bound=BaseModel)
+BASE_MODEL_co = TypeVar("BASE_MODEL_co", covariant=True, bound=BaseModel)

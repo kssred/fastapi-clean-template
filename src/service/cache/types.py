@@ -1,4 +1,5 @@
-from typing import Any, Awaitable, Callable, Optional, Protocol, Union
+from collections.abc import Awaitable, Callable
+from typing import Any, Protocol
 
 from fastapi import Request, Response
 
@@ -8,9 +9,10 @@ class KeyBuilder(Protocol):
         self,
         __function: Callable[..., Any],
         __namespace: str = ...,
+        /,
         *,
-        request: Optional[Request] = ...,
-        response: Optional[Response] = ...,
+        request: Request | None = ...,
+        response: Response | None = ...,
         args: tuple[Any, ...],
         kwargs: dict[str, Any],
-    ) -> Union[Awaitable[str], str]: ...
+    ) -> Awaitable[str] | str: ...

@@ -1,12 +1,12 @@
 from datetime import UTC, datetime, timedelta
-from typing import Any, Optional, Union
+from typing import Any
 
 import jwt
 from pydantic import SecretStr
 
 from src.core.config import settings
 
-SecretType = Union[str, SecretStr]
+SecretType = str | SecretStr
 
 
 def _get_secret_value(secret: SecretType) -> str:
@@ -18,7 +18,7 @@ def _get_secret_value(secret: SecretType) -> str:
 def generate_jwt(
     data: dict,
     secret: SecretType,
-    lifetime_seconds: Optional[int] = None,
+    lifetime_seconds: int | None = None,
     algorithm: str = settings.AUTH.JWT_ALGORITHM,
 ) -> str:
     """
@@ -41,7 +41,7 @@ def decode_jwt(
     encoded_jwt: str,
     secret: SecretType,
     audience: list[str],
-    algorithms: Optional[list[str]] = None,
+    algorithms: list[str] | None = None,
 ) -> dict[str, Any]:
     """
     Извлекает payload из JWT токена

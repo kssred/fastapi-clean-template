@@ -1,11 +1,12 @@
 import re
+from collections.abc import Callable, Sequence
 from inspect import Parameter, Signature
-from typing import Callable, Optional, Sequence, cast
+from typing import cast
 
 from fastapi import Depends, HTTPException, status
 from makefun import with_signature
 
-from src.api.v1.error import AuthErrorCode, UserErrorCode
+from src.api.error import AuthErrorCode, UserErrorCode
 from src.core.types.user import UserProtocol
 from src.service.auth import UserService, get_user_service
 from src.service.auth.backend import AuthenticationBackend
@@ -116,7 +117,7 @@ class Authenticator:
         refresh: bool,
         user_service: UserService,
         **kwargs,
-    ) -> tuple[Optional[UserProtocol], Optional[str]]:
+    ) -> tuple[UserProtocol | None, str | None]:
         """
         Проводит аутентификацию пользователя
 
@@ -128,9 +129,9 @@ class Authenticator:
         :return: Кортеж из объекта пользователя и его токена
         """
 
-        user: Optional[UserProtocol] = None
-        token: Optional[str] = None
-        payload: Optional[dict] = None
+        user: UserProtocol | None = None
+        token: str | None = None
+        payload: dict | None = None
 
         for backend in self.backends:
             token = kwargs[name_to_variable_name(backend.name)]

@@ -11,10 +11,10 @@ from src.models import BaseModel
 config = context.config
 
 section = config.config_ini_section
+config.set_section_option(section, "DB_HOST", settings.DB.HOST)
+config.set_section_option(section, "DB_PORT", settings.DB.PORT)
 config.set_section_option(section, "DB_USERNAME", settings.DB.USERNAME)
 config.set_section_option(section, "DB_PASSWORD", settings.DB.PASSWORD)
-config.set_section_option(section, "DB_PORT", settings.DB.PORT)
-config.set_section_option(section, "DB_HOST", settings.DB.HOST)
 config.set_section_option(section, "DB_NAME", settings.DB.NAME)
 
 # Setup loggers #
@@ -27,10 +27,9 @@ target_metadata = [BaseModel.metadata]
 # Exclude tables #
 def exclude_tables_from_config(config_):
     tables_ = config_.get("tables", None)
-    if tables_ is not None:
-        tables = tables_.split(",")
-    else:
-        tables = []
+
+    tables = tables_.split(",") if tables_ is not None else []
+
     return tables
 
 
@@ -47,6 +46,8 @@ def do_run_migrations(connection):
         target_metadata=target_metadata,
         include_object=include_object,
         include_schemas=True,
+        compare_type=True,
+        compare_server_default=True,
     )
 
     with context.begin_transaction():
@@ -92,6 +93,8 @@ def run_migrations_offline() -> None:
         include_object=include_object,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        compare_type=True,
+        compare_server_default=True,
     )
 
     with context.begin_transaction():

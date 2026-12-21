@@ -1,3 +1,5 @@
+import contextlib
+
 from fastapi import Response, status
 
 from src.core.types.user import UserProtocol
@@ -32,10 +34,8 @@ class AuthenticationBackend:
     async def logout(
         self, strategy: StrategyABC, user: UserProtocol, token: str
     ) -> Response:
-        try:
+        with contextlib.suppress(StrategyDestroyNotSupportedError):
             await strategy.destroy_token(token, user)
-        except StrategyDestroyNotSupportedError:
-            pass
 
         try:
             response = await self.transport.get_logout_response()

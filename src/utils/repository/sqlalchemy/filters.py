@@ -1,18 +1,11 @@
-from __future__ import annotations
-
-from collections.abc import Iterable
+from collections.abc import Callable
 from enum import Enum
 from itertools import chain
 from typing import (
     Any,
-    Callable,
     Literal,
     NamedTuple,
-    Optional,
-    TypeAlias,
     TypedDict,
-    TypeVar,
-    Union,
 )
 
 from six import string_types
@@ -21,8 +14,6 @@ from sqlalchemy.orm import DeclarativeBase, InstrumentedAttribute
 
 from src.utils.enums import FunctionProxy
 from src.utils.repository.sqlalchemy.exceptions import BadFilterFormat
-
-QT = TypeVar("QT")
 
 
 class BooleanFunction(NamedTuple):
@@ -66,20 +57,20 @@ class FilterDict(TypedDict):
     model: type[DeclarativeBase]
     field: str
     operator: FilterOperator
-    value: Optional[Any]
+    value: Any | None
 
 
-FILTER_SPEC_TYPE: TypeAlias = Union[
-    list[FilterDict],
-    dict[str, list[FilterDict]],
-    list[dict[str, list[FilterDict]]],
-    list[dict[str, list[dict[str, FilterDict]]]],
-    FilterDict,
-]
+type FILTER_SPEC_TYPE = (
+    list[FilterDict]
+    | dict[str, list[FilterDict]]
+    | list[dict[str, list[FilterDict]]]
+    | list[dict[str, list[dict[str, FilterDict]]]]
+    | FilterDict
+)
 
 
 class Operator:
-    def __init__(self, operator: Optional[Union[FilterOperator, FilterDict]] = None):
+    def __init__(self, operator: FilterOperator | FilterDict | None = None):
         if not operator:
             operator = FilterOperator.eq
         elif not isinstance(operator, FilterOperator):
@@ -104,7 +95,7 @@ class Filter:
         self.field = filter_spec["field"]
         self.value = filter_spec.get("value")
 
-        value_present = True if filter_spec.get("value", None) is not None else False
+        value_present = filter_spec.get("value", None) is not None
         if not value_present and self.operator.arity == 2:
             raise BadFilterFormat("`value` должно быть задано")
 
@@ -134,7 +125,7 @@ class BooleanFilter:
     :param filters: Фильтры, на которые будет накладываться булева функция
     """
 
-    def __init__(self, function: Callable, *filters: Union[Filter, BooleanFilter]):
+    def __init__(self, function: Callable, *filters: Filter | BooleanFilter):
         self.function = function
         self.filters = filters
 
@@ -146,7 +137,7 @@ class BooleanFilter:
         )
 
 
-def apply_filters(
+def apply_filters[QT: tuple](
     query: QT,
     filter_spec: FILTER_SPEC_TYPE,
 ) -> QT:
@@ -191,9 +182,7 @@ def apply_filters(
 def _is_filter_iterable(filter_spec: FILTER_SPEC_TYPE) -> bool:
     """Проверяет являются ли параметры итерабельными и не словарём/строкой"""
 
-    return isinstance(filter_spec, Iterable) and not isinstance(
-        filter_spec, (string_types, dict)
-    )
+    return not isinstance(filter_spec, (string_types, dict))
 
 
 def _check_bool_func(bool_func: BooleanFunction, func_args: list[FilterDict]) -> None:
@@ -209,7 +198,7 @@ def _check_bool_func(bool_func: BooleanFunction, func_args: list[FilterDict]) ->
         raise BadFilterFormat(f"{bool_func.key} должно иметь хотя бы 1 аргумент")
 
 
-def _build_filters(filter_spec: FILTER_SPEC_TYPE) -> list[Union[Filter, BooleanFilter]]:
+def _build_filters(filter_spec: FILTER_SPEC_TYPE) -> list[Filter | BooleanFilter]:
     """Строит экземпляры классов Filter"""
 
     if _is_filter_iterable(filter_spec):

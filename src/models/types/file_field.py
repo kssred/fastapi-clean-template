@@ -1,4 +1,5 @@
 from pathlib import Path, PosixPath
+from typing import Any
 
 from sqlalchemy import Dialect
 from sqlalchemy.sql.type_api import UserDefinedType
@@ -13,7 +14,7 @@ class FileField(UserDefinedType):
     def __init__(self, upload_to: str):
         self.upload_to = settings.MEDIA_URL / upload_to
 
-    def get_col_spec(self):
+    def get_col_spec(self, **kw: Any) -> str:
         return "VARCHAR(1000)"
 
     def bind_processor(self, dialect: Dialect):

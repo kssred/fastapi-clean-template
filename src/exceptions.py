@@ -1,6 +1,3 @@
-from typing import Optional
-
-
 class ProjectException(Exception):
     reason: str = "Ошибка проекта"
 
@@ -15,7 +12,7 @@ class ProjectException(Exception):
 
 
 class ErrorFieldsMixin:
-    error_fields: Optional[list[str]]
+    error_fields: list[str] | None
 
     def __init__(self, *args, error_fields: list[str], **kwargs):
         super().__init__(*args, **kwargs)
@@ -24,4 +21,4 @@ class ErrorFieldsMixin:
 
 class NotExistException(Exception):
     reason: str
-    error_fields: Optional[list[str]]
+    error_fields: list[str] | None

@@ -1,11 +1,11 @@
 from .base import EmailBackendABC
-from .smtp import EmailSMTPBackend
 from .console import EmailConsoleBackend
 from .locmem import EmailLocmemBackend
+from .smtp import EmailSMTPBackend
 
 __all__ = [
     "EmailBackendABC",
-    "EmailSMTPBackend",
     "EmailConsoleBackend",
     "EmailLocmemBackend",
+    "EmailSMTPBackend",
 ]

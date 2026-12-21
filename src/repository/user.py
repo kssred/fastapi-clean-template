@@ -1,33 +1,79 @@
 from abc import abstractmethod
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import update
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy import delete
 
-from src.core.types import ID
-from src.core.types.user import UserProtocol
-from src.models.user import UserModel
+from src.core.types.user import (
+    PasswordResetRequestProtocol,
+    UserProtocol,
+    UserSessionProtocol,
+)
+from src.models.user import PasswordResetRequestModel, UserModel, UserSessionModel
 from src.utils.repository import RepositoryABC, SQLAlchemyRepository
-from src.utils.repository.exceptions import RepositoryException
 
 
-class IUserRepository(RepositoryABC[UserProtocol, ID]):
-    @abstractmethod
-    async def clean_not_verified(self, email: str) -> None:
-        """
-        Удалить email у не подтверждённых пользователей
-
-        :param email: Email адрес
-        """
-        raise NotImplementedError()
+class IUserRepository[ID](RepositoryABC[UserProtocol, ID]):
+    pass
 
 
 class UserRepository(IUserRepository[UUID], SQLAlchemyRepository[UserProtocol, UUID]):
     model = UserModel
 
-    async def clean_not_verified(self, email: str) -> None:
-        stmt = update(self.model).filter_by(email=email).values({"email": None})
-        try:
-            await self.session.execute(stmt)
-        except DBAPIError:
-            raise RepositoryException("Ошибка при очистке email")
+
+class IUserSessionRepository[ID](RepositoryABC[UserSessionProtocol, ID]):
+    @abstractmethod
+    async def delete_expired(self, cutoff: datetime) -> None:
+        """
+        Удалить сессии, срок действия которых истёк к указанному моменту
+
+        :param cutoff: Время UTC без часового пояса. Сессии с expired_at <= cutoff удаляются
+        """
+
+        raise NotImplementedError()
+
+
+class UserSessionRepository(
+    IUserSessionRepository[UUID], SQLAlchemyRepository[UserSessionProtocol, UUID]
+):
+    model = UserSessionModel
+
+    async def delete_expired(self, cutoff: datetime) -> None:
+        await self.session.execute(
+            delete(UserSessionModel).where(UserSessionModel.expired_at <= cutoff)
+        )
+
+
+class IPasswordResetRequestRepository[ID](
+    RepositoryABC[PasswordResetRequestProtocol, ID]
+):
+    @abstractmethod
+    async def consume(self, token_hash: bytes, now: datetime) -> UUID | None:
+        """
+        Погасить действующий запрос сброса пароля в текущей транзакции
+
+        :param token_hash: Хеш токена из ссылки восстановления
+        :param now: Текущее время UTC без часового пояса
+        :return: ID пользователя или None, если действующий запрос не найден
+        """
+
+        raise NotImplementedError()
+
+
+class PasswordResetRequestRepository(
+    IPasswordResetRequestRepository[UUID],
+    SQLAlchemyRepository[PasswordResetRequestProtocol, UUID],
+):
+    model = PasswordResetRequestModel
+    id_field_name = "user_id"
+
+    async def consume(self, token_hash: bytes, now: datetime) -> UUID | None:
+        model = PasswordResetRequestModel
+
+        stmt = (
+            delete(model)
+            .where(model.token_hash == token_hash, model.expires_at > now)
+            .returning(model.user_id)
+        )
+
+        return (await self.session.execute(stmt)).scalar_one_or_none()

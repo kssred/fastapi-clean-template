@@ -1,4 +1,4 @@
-from typing import ClassVar, Optional
+from typing import ClassVar
 
 from src.core.config import settings
 from src.service.cache.backend import CacheBackendABC
@@ -8,13 +8,13 @@ from src.service.cache.types import KeyBuilder
 
 
 class CacheService:
-    _backend: ClassVar[Optional[CacheBackendABC]] = None
-    _prefix: ClassVar[Optional[str]] = None
-    _expire: ClassVar[Optional[int]] = None
+    _backend: ClassVar[CacheBackendABC | None] = None
+    _prefix: ClassVar[str | None] = None
+    _expire: ClassVar[int | None] = None
     _init: ClassVar[bool] = False
-    _coder: ClassVar[Optional[type[CacheCoderABC]]] = None
-    _key_builder: ClassVar[Optional[KeyBuilder]] = None
-    _cache_status_header: ClassVar[Optional[str]] = None
+    _coder: ClassVar[type[CacheCoderABC] | None] = None
+    _key_builder: ClassVar[KeyBuilder | None] = None
+    _cache_status_header: ClassVar[str | None] = None
     _enable: ClassVar[bool] = True
 
     @classmethod
@@ -23,7 +23,7 @@ class CacheService:
         backend: CacheBackendABC,
         enable: bool = True,
         prefix: str = "cache",
-        expire: Optional[int] = None,
+        expire: int | None = None,
         cache_status_header: str = "X-Cache",
         coder: type[CacheCoderABC] = PickleCoder,
         key_builder: KeyBuilder = default_key_builder,
@@ -83,9 +83,7 @@ class CacheService:
         return cls._cache_status_header
 
     @classmethod
-    async def clear(
-        cls, namespace: Optional[str] = None, key: Optional[str] = None
-    ) -> int:
+    async def clear(cls, namespace: str | None = None, key: str | None = None) -> int:
         assert (
             cls._backend and cls._prefix is not None
         ), "Вы должны вызвать init() сначала"

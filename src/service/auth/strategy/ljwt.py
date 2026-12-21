@@ -1,5 +1,3 @@
-from typing import Optional
-
 from jwt import PyJWTError
 
 from src.core.config import settings
@@ -12,14 +10,15 @@ class JWTStrategy(StrategyABC):
     def __init__(
         self,
         secret: SecretType,
-        access_lifetime_seconds: Optional[int],
-        refresh_lifetime_seconds: Optional[int],
-        token_audience: Optional[list[str]] = None,
+        access_lifetime_seconds: int | None,
+        refresh_lifetime_seconds: int | None,
+        token_audience: list[str] | None = None,
         algorithm: str = "HS256",
-        public_key: Optional[SecretType] = None,
+        public_key: SecretType | None = None,
     ):
         if not token_audience:
             token_audience = [f"{settings.PROJECT_NAME}:auth"]
+
         self.secret = secret
         self.access_lifetime_seconds = access_lifetime_seconds
         self.refresh_lifetime_seconds = refresh_lifetime_seconds
@@ -37,9 +36,9 @@ class JWTStrategy(StrategyABC):
 
     async def read_token(
         self,
-        token: Optional[str],
+        token: str | None,
         refresh: bool,
-    ) -> Optional[dict]:
+    ) -> dict | None:
         if token is None:
             return None
 
@@ -54,16 +53,14 @@ class JWTStrategy(StrategyABC):
             return None
 
         token_type = data.get("token_type")
-        if refresh and token_type != "refresh":
-            return None
-        elif not refresh and token_type == "refresh":
+        if (refresh and token_type != "refresh") or (
+            not refresh and token_type == "refresh"
+        ):
             return None
 
         return data
 
-    async def write_token(
-        self, user: UserProtocol, **kwargs
-    ) -> tuple[str, Optional[str]]:
+    async def write_token(self, user: UserProtocol, **kwargs) -> tuple[str, str | None]:
         data = {
             "sub": str(user.id),
             "aud": self.token_audience,

@@ -1,9 +1,7 @@
-from typing import TypedDict, TypeVar, Union
+from typing import TypedDict
 
 from sqlalchemy import Select
 from sqlalchemy.orm import DeclarativeBase, Load
-
-QT = TypeVar("QT", bound=tuple)
 
 
 class LoadDict(TypedDict):
@@ -23,9 +21,9 @@ class LoadOnly:
         )
 
 
-def apply_loads(
-    query: Select[QT], load_spec: Union[list[LoadDict], LoadDict]
-) -> Select[QT]:
+def apply_loads[*QT](
+    query: Select[*QT], load_spec: list[LoadDict] | LoadDict
+) -> Select[*QT]:
     """
     Применить загрузку нужных полей
 

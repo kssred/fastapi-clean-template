@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Iterable, Optional, Union
+from collections.abc import Iterable
 
 from src.service.mail.email.message import EmailMessage
 
@@ -12,7 +12,7 @@ class EmailBackendABC(ABC):
 
     @abstractmethod
     def send_messages(
-        self, messages: Union[list[EmailMessage], Iterable[EmailMessage]]
+        self, messages: list[EmailMessage] | Iterable[EmailMessage]
     ) -> int:
         """
         Отправляет одно или несколько Email сообщений
@@ -23,7 +23,7 @@ class EmailBackendABC(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def _open(self) -> Optional[bool]:
+    def _open(self) -> bool | None:
         """Открывает соединение"""
         raise NotImplementedError
 

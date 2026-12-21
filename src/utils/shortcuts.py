@@ -1,10 +1,6 @@
-import locale
-from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Optional, Union
+from typing import Any
 from uuid import uuid4
-
-from fastapi import Request
 
 from src.core.config import settings
 from src.models.types.file_resource import InvalidFile
@@ -15,8 +11,8 @@ from src.utils.enums import FileCategory
 def get_http_error_detail(
     code: str,
     reason: str,
-    error_fields: Optional[list[str]] = None,
-    errors: Optional[dict[Union[str, int], Any]] = None,
+    error_fields: list[str] | None = None,
+    errors: dict[str | int, Any] | None = None,
 ) -> dict[str, Any]:
     """Получить словарь для описания HTTPException"""
 
@@ -35,9 +31,9 @@ def get_unique_filename(filename: str) -> str:
 
 def create_path_to_file(
     category: FileCategory,
-    id_: Union[int, str],
-    filename: Optional[str],
-    optional_part: Optional[Union[int, str]] = None,
+    id_: int | str,
+    filename: str | None,
+    optional_part: int | str | None = None,
 ) -> Path:
     """
     Построить путь до файла
@@ -57,34 +53,8 @@ def create_path_to_file(
     media_path = settings.ABSOLUTE_MEDIA_ROOT
 
     match category:
-        case FileCategory.report:
-            directory = media_path / FileCategory.report / f"{id_}"
-            directory.mkdir(parents=True, exist_ok=True)
-
-            path = directory / filename
-
-        case FileCategory.chat:
-            path = media_path / FileCategory.chat / f"{id_}.{extension}"
-
-        case FileCategory.feed:
-            path = media_path / FileCategory.feed / f"{id_}_{optional_part}.{extension}"
-        case FileCategory.source_feed:
-            path = media_path / FileCategory.feed / f"source/{id_}_source.{extension}"
-
-        case FileCategory.feedback:
-            path = media_path / FileCategory.feedback / f"{str(id_)}.{extension}"
-
-        case FileCategory.supplier:
-            path = media_path / "suppliers" / f"{str(id_)}" / f"logo.{extension}"
-
-        case FileCategory.agent_request:
-            path = (
-                media_path
-                / "suppliers"
-                / str(id_)
-                / "requests"
-                / f"{uuid4()}.{extension}"
-            )
+        case FileCategory.test:
+            path = media_path / FileCategory.test / f"{id_}.{extension}"
 
         case _:
             raise OSError
@@ -93,7 +63,7 @@ def create_path_to_file(
     return path
 
 
-def is_float(number_string: Optional[str | Any]) -> bool:
+def is_float(number_string: str | Any | None) -> bool:
     """Проверяет является ли строка float числом"""
 
     if number_string is None:
@@ -104,27 +74,3 @@ def is_float(number_string: Optional[str | Any]) -> bool:
     except ValueError:
         return False
     return True
-
-
-def get_absolute_url_to_django_admin(
-    app_label: str, model_name: str, instance_id: Union[str, int]
-) -> str:
-    django_base_url = (
-        f"{settings.DJANGO_ADMIN.PROTOCOL}://{settings.DJANGO_ADMIN.DOMAIN}/admin"
-    )
-    return f"{django_base_url}/{app_label}/{model_name.lower()}/{instance_id}/"
-
-
-def get_absolute_url(request: Request, path: str) -> str:
-    return f"{settings.DJANGO_ADMIN.PROTOCOL}://{settings.DJANGO_ADMIN.DOMAIN}/{path.lstrip('/')}"
-
-
-@contextmanager
-def tmp_locale(name: str):
-    saved = locale.setlocale(locale.LC_TIME)
-
-    try:
-        locale.setlocale(locale.LC_TIME, name)
-        yield
-    finally:
-        locale.setlocale(locale.LC_TIME, saved)

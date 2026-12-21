@@ -5,9 +5,9 @@ class SecretServiceError(ProjectException):
     reason = "Ошибка сервиса работы с секретами"
 
 
-class TokenGeneratorError(SecretServiceError):
-    reason = "Ошибка генератора токенов"
-
-
-class InvalidToken(TokenGeneratorError):
+class InvalidToken(SecretServiceError):
     reason = "Невалидный токен"
+
+
+class InvalidEncryptedData(ValueError):
+    reason = "Повреждённые данные, неверный ключ или контекст"

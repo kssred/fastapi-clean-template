@@ -1,5 +1,4 @@
 from abc import ABC, abstractmethod
-from typing import Optional
 
 from src.core.types.user import UserProtocol
 
@@ -10,11 +9,7 @@ class StrategyDestroyNotSupportedError(Exception):
 
 class StrategyABC(ABC):
     @abstractmethod
-    async def read_token(
-        self,
-        token: Optional[str],
-        refresh: bool,
-    ) -> Optional[dict]:
+    async def read_token(self, token: str | None, refresh: bool) -> dict | None:
         """
         Получает данные из токена
 
@@ -25,9 +20,7 @@ class StrategyABC(ABC):
         raise NotImplementedError  # pragma: no cover
 
     @abstractmethod
-    async def write_token(
-        self, user: UserProtocol, **kwargs
-    ) -> tuple[str, Optional[str]]:
+    async def write_token(self, user: UserProtocol, **kwargs) -> tuple[str, str | None]:
         """
         Создаёт токен для пользователя
 

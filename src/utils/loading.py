@@ -1,5 +1,5 @@
+from collections.abc import Callable
 from importlib import import_module
-from typing import Callable
 
 
 def import_string(dotted_path: str) -> Callable:
@@ -27,6 +27,6 @@ def import_string(dotted_path: str) -> Callable:
 def get_object_dotted_path(obj: object) -> str:
     """Получает путь к объекту, разделённый точками"""
     try:
-        return f"{obj.__module__}.{obj.__qualname__}"
+        return f"{obj.__module__}.{obj.__qualname__}"  # type: ignore
     except AttributeError:
         return f"{obj.__module__}.{obj.__class__.__name__}"

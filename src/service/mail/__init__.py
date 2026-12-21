@@ -16,12 +16,12 @@ email_outbox: list[EmailMessage] = []
 
 __all__ = [
     "EmailBackendABC",
+    "EmailBackendError",
     "EmailConsoleBackend",
     "EmailLocmemBackend",
-    "EmailSMTPBackend",
-    "EmailBackendError",
-    "EmailMultiAlternatives",
     "EmailMessage",
+    "EmailMultiAlternatives",
+    "EmailSMTPBackend",
     "EmailService",
     "email_service",
     "get_email_service",

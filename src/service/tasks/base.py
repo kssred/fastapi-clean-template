@@ -1,10 +1,10 @@
 from abc import ABC, abstractmethod
-from typing import Any, TypeAlias, Union
+from typing import Any
 
 from celery.result import AsyncResult
 
-TASK_ID: TypeAlias = Union[str, int]
-TASK: TypeAlias = Union[AsyncResult, Any]
+type TASK_ID = str | int
+type TASK = AsyncResult | Any
 
 
 class TaskServiceABC(ABC):

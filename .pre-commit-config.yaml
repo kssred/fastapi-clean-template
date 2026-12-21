@@ -1,0 +1,20 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: Ruff
+        entry: uv run ruff check ./ --fix
+        language: system
+        pass_filenames: false
+
+      - id: black
+        name: Black
+        entry: uv run black ./
+        language: system
+        pass_filenames: false
+
+      - id: pyright
+        name: Pyright
+        entry: uv run pyright ./src
+        language: system
+        pass_filenames: false

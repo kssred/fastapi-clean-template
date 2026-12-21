@@ -1,5 +1,4 @@
 from abc import ABC, abstractmethod
-from typing import Optional
 
 from fastapi import Response
 from fastapi.security.base import SecurityBase
@@ -16,7 +15,7 @@ class TransportABC(ABC):
 
     @abstractmethod
     async def get_login_response(
-        self, token: str, refresh_token: Optional[str] = None
+        self, token: str, refresh_token: str | None = None
     ) -> Response:
         """
         Формирует HTTPResponse для входа
@@ -25,7 +24,7 @@ class TransportABC(ABC):
         :param refresh_token: Рефреш токен пользователя (в случае JWTStrategy)
         :return: Экземпляр Response
         """
-        raise NotImplementedError
+        raise NotImplementedError()
 
     @abstractmethod
     async def get_logout_response(self) -> Response:
@@ -34,14 +33,16 @@ class TransportABC(ABC):
 
         :return: Экземпляр Response
         """
-        raise NotImplementedError
+        raise NotImplementedError()
 
     @staticmethod
+    @abstractmethod
     def get_openapi_login_responses_success() -> OpenAPIResponseType:
         """Получить примеры ответов входа для OpenAPI"""
-        ...  # pragma: no cover
+        # pragma: no cover
 
     @staticmethod
+    @abstractmethod
     def get_openapi_logout_responses_success() -> OpenAPIResponseType:
         """Получить примеры ответов выхода для OpenAPI"""
-        ...  # pragma: no cover
+        # pragma: no cover

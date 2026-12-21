@@ -1,5 +1,3 @@
-from typing import Optional
-
 from src.core.config import settings
 from src.service.mail.email.backend import EmailBackendABC
 from src.service.mail.email.backend.exceptions import EmailBackendError
@@ -23,12 +21,12 @@ class EmailService:
         subject: str,
         body: str,
         recipients: list[str],
-        from_email: Optional[str] = None,
-        bcc: Optional[list[str]] = None,
-        cc: Optional[list[str]] = None,
-        attachments: Optional[list] = None,
-        reply_to: Optional[list[str]] = None,
-        alternatives: Optional[list] = None,
+        from_email: str | None = None,
+        bcc: list[str] | None = None,
+        cc: list[str] | None = None,
+        attachments: list | None = None,
+        reply_to: list[str] | None = None,
+        alternatives: list | None = None,
         fail_silently: bool = False,
     ) -> int:
         """
@@ -71,5 +69,5 @@ backend = backend_class(
 email_service = EmailService(email_backend=backend)
 
 
-async def get_email_service() -> EmailService:
-    yield EmailService(email_backend=backend)
+def get_email_service() -> EmailService:
+    return EmailService(email_backend=backend)

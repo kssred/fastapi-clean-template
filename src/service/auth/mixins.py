@@ -1,4 +1,3 @@
-from typing import Union
 from uuid import UUID
 
 from src.core.config import settings
@@ -44,7 +43,7 @@ class UserHelperMixin:
 
         async with self.uow:
             try:
-                user = await self.uow.users.get(email=email)
+                user = await self.uow.users.get(email=email.lower())
             except RepositoryException:
                 raise UserNotExist
 
@@ -65,7 +64,7 @@ class UserHelperMixin:
     async def validate_password(
         self,
         password: str,
-        user: Union[UserCreateSchema, UserProtocol, None] = None,
+        user: UserCreateSchema | UserProtocol | None = None,
     ) -> None:
         """
         Валидация пароля

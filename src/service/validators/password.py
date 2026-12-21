@@ -2,7 +2,6 @@ import gzip
 from functools import cached_property
 from os import PathLike
 from pathlib import Path
-from typing import Optional
 
 from src.service.validators.base import ValidatorABC
 from src.service.validators.exceptions import PasswordValidationError
@@ -24,7 +23,7 @@ class MinLengthPasswordValidator(ValidatorABC):
 class CommonPasswordValidator(ValidatorABC):
     """Проверяет, чтобы пароль не был в списке распространённых (./common-passwords.txt.gz)"""
 
-    def __init__(self, password_list_path: Optional[PathLike] = None):
+    def __init__(self, password_list_path: PathLike | None = None):
         if not password_list_path:
             password_list_path = self.default_password_list_path
 
@@ -32,7 +31,7 @@ class CommonPasswordValidator(ValidatorABC):
             with gzip.open(password_list_path, "rt", encoding="utf-8") as file:
                 self.passwords = {x.strip() for x in file}
         except OSError:
-            with open(password_list_path, "r") as file:
+            with open(password_list_path) as file:
                 self.passwords = {x.strip() for x in file}
 
     def validate(self, value: str):

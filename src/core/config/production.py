@@ -1,11 +1,11 @@
-from typing import Literal, Optional
+from typing import Literal
 
 from src.core.config.base import EmailSettings, LogSettings
 
 
 class EmailSettingsProd(EmailSettings):
-    BACKEND: Optional[str] = "src.service.mail.emails.backend.EmailSMTPBackend"
-    USE_SSL: Optional[bool] = True
+    BACKEND: str = "src.service.mail.email.backend.EmailSMTPBackend"
+    USE_SSL: bool | None = True
 
 
 class LogSettingsProd(LogSettings):

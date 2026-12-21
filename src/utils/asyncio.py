@@ -1,13 +1,10 @@
 import asyncio
+from collections.abc import Callable
 from functools import partial
-from typing import Callable, ParamSpec, TypeVar
 
 import anyio.to_thread
 
 _loop = None
-
-P = ParamSpec("P")
-T = TypeVar("T")
 
 
 def run_async(coro):
@@ -20,7 +17,7 @@ def run_async(coro):
     return _loop.run_until_complete(coro)
 
 
-async def run_in_threadpool(
+async def run_in_threadpool[**P, T](
     func: Callable[P, T], *args: P.args, **kwargs: P.kwargs
 ) -> T:
     """Запустить синхронную функцию асинхронно в отдельном потоке"""
@@ -28,4 +25,4 @@ async def run_in_threadpool(
     if kwargs:
         func = partial(func, **kwargs)
 
-    return await anyio.to_thread.run_sync(func, *args)
+    return await anyio.to_thread.run_sync(func, *args)  # type: ignore

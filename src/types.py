@@ -1,14 +1,15 @@
-from typing import (
-    Any,
+from collections.abc import (
     AsyncGenerator,
     AsyncIterator,
     Callable,
     Coroutine,
     Generator,
+)
+from typing import (
+    Any,
     ParamSpec,
     TypedDict,
     TypeVar,
-    Union,
 )
 
 PARAM = ParamSpec("PARAM")
@@ -19,14 +20,12 @@ class EmptyDict(TypedDict):
     """Пустой словарь для использования в аннотациях"""
 
 
-OpenAPIResponseType = dict[Union[int, str], dict[str, Any]]
+OpenAPIResponseType = dict[int | str, dict[str, Any]]
 DependencyCallable = Callable[
     ...,
-    Union[
-        RETURN_TYPE,
-        Coroutine[None, None, RETURN_TYPE],
-        AsyncGenerator[RETURN_TYPE, None],
-        Generator[RETURN_TYPE, None, None],
-        AsyncIterator[RETURN_TYPE],
-    ],
+    RETURN_TYPE
+    | Coroutine[None, None, RETURN_TYPE]
+    | AsyncGenerator[RETURN_TYPE]
+    | Generator[RETURN_TYPE]
+    | AsyncIterator[RETURN_TYPE],
 ]

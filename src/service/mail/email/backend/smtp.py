@@ -1,10 +1,11 @@
+# type: ignore
+
 import smtplib
 from collections.abc import Iterable
 from functools import cached_property
 from logging import getLogger
 from ssl import PROTOCOL_TLS_CLIENT, SSLContext, SSLError, create_default_context
 from threading import RLock
-from typing import Optional, Union
 
 from src.core.config import settings
 from src.service.mail.email.backend.base import EmailBackendABC
@@ -17,13 +18,13 @@ logger = getLogger(__name__)
 class EmailSMTPBackend(EmailBackendABC):
     def __init__(
         self,
-        host: Optional[str] = None,
-        port: Optional[int] = None,
-        username: Optional[str] = None,
-        password: Optional[str] = None,
-        timeout: Optional[int] = None,
-        use_tls: Optional[bool] = None,
-        use_ssl: Optional[bool] = None,
+        host: str | None = None,
+        port: int | None = None,
+        username: str | None = None,
+        password: str | None = None,
+        timeout: int | None = None,
+        use_tls: bool | None = None,
+        use_ssl: bool | None = None,
         ssl_keyfile=None,
         ssl_certfile=None,
         fail_silently: bool = False,
@@ -49,11 +50,11 @@ class EmailSMTPBackend(EmailBackendABC):
             settings.EMAIL.SSL_CERTFILE if ssl_certfile is None else ssl_certfile
         )
 
-        self.connection: Optional[smtplib.SMTP] = None
+        self.connection: smtplib.SMTP | None = None
         self._lock = RLock()
 
     def send_messages(
-        self, messages: Union[list[EmailMessage], Iterable[EmailMessage]]
+        self, messages: list[EmailMessage] | Iterable[EmailMessage]
     ) -> int:
         if not messages:
             return 0
@@ -87,7 +88,7 @@ class EmailSMTPBackend(EmailBackendABC):
         )
         return True
 
-    def _open(self) -> Optional[bool]:
+    def _open(self) -> bool | None:
         if self.connection:
             return False
 
@@ -123,7 +124,7 @@ class EmailSMTPBackend(EmailBackendABC):
 
         try:
             self.connection.quit()
-        except (SSLError, smtplib.SMTPServerDisconnected):
+        except SSLError, smtplib.SMTPServerDisconnected:
             self.connection.close()
         except smtplib.SMTPException:
             if not self.fail_silently:

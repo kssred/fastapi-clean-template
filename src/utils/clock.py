@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 
 class Clock:
@@ -8,7 +8,7 @@ class Clock:
     def utc_now_with_tz() -> datetime:
         """Получить текущее UTC время с информацией о timezone"""
 
-        return datetime.now(timezone.utc)
+        return datetime.now(UTC)
 
     @classmethod
     def utc_now(cls) -> datetime:
@@ -28,7 +28,7 @@ class Clock:
 
         utc = cls.utc_from_timestamp_with_tz(timestamp)
         if utc.tzinfo:
-            utc = utc.astimezone(timezone.utc).replace(tzinfo=None)
+            utc = utc.astimezone(UTC).replace(tzinfo=None)
 
         return utc
 
@@ -37,7 +37,7 @@ class Clock:
         """Получить UTC время из объекта datetime с информацией о timezone"""
 
         if datetime_.tzinfo:
-            return datetime_.astimezone(timezone.utc)
+            return datetime_.astimezone(UTC)
         return datetime_
 
     @staticmethod
@@ -45,5 +45,5 @@ class Clock:
         """Получить UTC время из объекта datetime без информации о timezone"""
 
         if datetime_.tzinfo:
-            return datetime_.astimezone(timezone.utc).replace(tzinfo=None)
+            return datetime_.astimezone(UTC).replace(tzinfo=None)
         return datetime_

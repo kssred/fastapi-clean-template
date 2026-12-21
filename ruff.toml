@@ -1,0 +1,42 @@
+target-version = "py314"
+line-length = 88
+src = ["src", "tests"]
+
+[lint]
+select = [
+    "E",      # pycodestyle errors
+    "W",      # pycodestyle warnings
+    "F",      # Pyflakes
+    "I",      # isort
+    "UP",     # pyupgrade
+    "B",      # flake8-bugbear
+    "ASYNC",  # flake8-async
+    "SIM",    # flake8-simplify
+    "C4",     # flake8-comprehensions
+    "RUF",    # Ruff-specific rules
+    "PIE",    # flake8-pie
+    "PERF",   # Perflint
+    "BLE",    # flake8-blind-except
+    "T20",    # flake8-print
+]
+
+ignore = [
+    "E501",
+    "B904",
+    "BLE001",
+    "RUF001",
+    "RUF002",
+    "RUF003",
+    "RUF012",
+]
+
+[lint.isort]
+known-first-party = [
+    "src",
+    "tests",
+]
+
+[lint.per-file-ignores]
+"**/endpoints/**/*.py" = ["B008"]
+"**/__init__.py" = ["F401"]
+"tests/**/*.py" = ["T201"]

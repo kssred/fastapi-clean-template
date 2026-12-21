@@ -1,5 +1,5 @@
 from abc import abstractmethod
-from typing import Any, Optional, TypeVar, Union, overload
+from typing import Any, TypeVar, overload
 
 T = TypeVar("T", bound=type)
 
@@ -24,6 +24,6 @@ class CacheCoderABC:
     def decode_as_type(cls, value: bytes, *, value_type: None) -> Any: ...
 
     @classmethod
-    def decode_as_type(cls, value: bytes, *, value_type: Optional[T]) -> Union[T, Any]:
+    def decode_as_type(cls, value: bytes, *, value_type: T | None) -> T | Any:
         """Декодирует значение в специфичный тип"""
         raise NotImplementedError

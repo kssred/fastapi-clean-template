@@ -1,6 +1,8 @@
+# type: ignore
+
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Generic, Literal, Optional, TypeVar, Union
+from typing import Any, Literal
 
 from sqlalchemy import Select, TextClause, and_, delete, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
@@ -10,9 +12,9 @@ from sqlalchemy.exc import MultipleResultsFound as MultipleResultsFoundSA
 from sqlalchemy.exc import NoResultFound as NoResultFoundSA
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.core.types import ID
-from src.database import BASE_MODEL, async_session_maker
-from src.utils.repository.base import MODEL, RepositoryABC
+from src.database import BASE_MODEL_co, async_session_maker
+from src.models.types import Coordinate
+from src.utils.repository.base import RepositoryABC
 from src.utils.repository.exceptions import (
     IntegrityError,
     MultipleResultsFound,
@@ -21,24 +23,22 @@ from src.utils.repository.exceptions import (
 )
 from src.utils.repository.sqlalchemy.loads import LoadDict, apply_loads
 
-SELECT_TYPE = TypeVar("SELECT_TYPE", bound=tuple)
-
 
 @dataclass(frozen=True, slots=True)
-class PaginatedResult(Generic[SELECT_TYPE]):
+class PaginatedResult[SELECT_TYPE: tuple]:
     query: Select[SELECT_TYPE]
     total_count: int
 
 
-class SQLAlchemyRepository(RepositoryABC[MODEL, ID]):
-    model: type[BASE_MODEL]
+class SQLAlchemyRepository[MODEL, ID](RepositoryABC[MODEL, ID]):
+    model: type[BASE_MODEL_co]
     id_field_name: str = "id"
 
     def __init__(self, session: AsyncSession) -> None:
         super().__init__()
         self.session = session
 
-    async def get(self, *, load_fields: Optional[list[str]] = None, **filters) -> MODEL:
+    async def get(self, *, load_fields: list[str] | None = None, **filters) -> MODEL:
         query = select(self.model).filter_by(**filters)
         if load_fields:
             loads = [
@@ -62,16 +62,14 @@ class SQLAlchemyRepository(RepositoryABC[MODEL, ID]):
             raise NoResultFound from e
 
     async def get_or_none(
-        self, *, load_fields: Optional[list[str]] = None, **filters
-    ) -> Optional[MODEL]:
+        self, *, load_fields: list[str] | None = None, **filters
+    ) -> MODEL | None:
         try:
             return await self.get(**filters, load_fields=load_fields)
-        except (NoResultFound, MultipleResultsFound):
+        except NoResultFound, MultipleResultsFound:
             return None
 
-    async def get_by_id(
-        self, id_: ID, load_fields: Optional[list[str]] = None
-    ) -> MODEL:
+    async def get_by_id(self, id_: ID, load_fields: list[str] | None = None) -> MODEL:
         result = await self.get(**{self.id_field_name: id_}, load_fields=load_fields)
         return result
 
@@ -84,8 +82,8 @@ class SQLAlchemyRepository(RepositoryABC[MODEL, ID]):
 
     async def find_all(
         self,
-        order_by: Optional[list[str]] = None,
-        load_fields: Optional[list[str]] = None,
+        order_by: list[str] | None = None,
+        load_fields: list[str] | None = None,
     ) -> list[MODEL]:
         query = select(self.model)
         if order_by:
@@ -115,8 +113,8 @@ class SQLAlchemyRepository(RepositoryABC[MODEL, ID]):
     async def filter(
         self,
         *,
-        order_by: Optional[list[str]] = None,
-        load_fields: Optional[list[str]] = None,
+        order_by: list[str] | None = None,
+        load_fields: list[str] | None = None,
         **filters,
     ) -> list[MODEL]:
         query = select(self.model).filter_by(**filters)
@@ -150,8 +148,8 @@ class SQLAlchemyRepository(RepositoryABC[MODEL, ID]):
         *,
         limit: int,
         offset: int,
-        load_fields: Optional[list[str]] = None,
-        order_by: Optional[list[str]] = None,
+        load_fields: list[str] | None = None,
+        order_by: list[str] | None = None,
         **filters,
     ) -> tuple[list[MODEL], int]:
         query = select(self.model)
@@ -191,26 +189,25 @@ class SQLAlchemyRepository(RepositoryABC[MODEL, ID]):
         self,
         data: Sequence[dict],
         index_elements: Sequence[str],
-        returning: Optional[Sequence[str]] = None,
+        returning: Sequence[str] | None = None,
     ) -> Sequence[MODEL]:
         returning_cols = (
             [getattr(self.model, ret_col) for ret_col in returning]
             if returning
             else [self.model.__table__.columns]
         )
-        search = []
-        for row in data:
-            row_filters = []
-            for el in index_elements:
-                row_filters.append(getattr(self.model, el) == row[el])
 
-            search.append(and_(*row_filters))
-
+        search = [
+            and_(*(getattr(self.model, el) == row[el] for el in index_elements))
+            for row in data
+        ]
         filter = or_(*search)
+
+        prepared_data = [self._prepare_data(d) for d in data]
 
         stmt = (
             insert(self.model)
-            .values(data)
+            .values(prepared_data)
             .on_conflict_do_nothing(
                 index_elements=index_elements,
             )
@@ -239,7 +236,7 @@ class SQLAlchemyRepository(RepositoryABC[MODEL, ID]):
         self,
         data: Sequence[dict[str, Any]],
         index_elements: Sequence[str],
-        returning: Optional[Sequence[str]] = None,
+        returning: Sequence[str] | None = None,
         **kwargs,
     ) -> Sequence[MODEL]:
         returning_cols = (
@@ -248,7 +245,9 @@ class SQLAlchemyRepository(RepositoryABC[MODEL, ID]):
             else [self.model.__table__.columns]
         )
 
-        stmt = insert(self.model).values(data)
+        prepared_data = [self._prepare_data(d) for d in data]
+
+        stmt = insert(self.model).values(prepared_data)
 
         stmt = stmt.on_conflict_do_nothing(
             index_elements=index_elements,
@@ -268,26 +267,29 @@ class SQLAlchemyRepository(RepositoryABC[MODEL, ID]):
     async def bulk_create(
         self,
         data: Sequence[dict[str, Any]],
-        on_conflict: Optional[Literal["do_nothing"]] = None,
-        index_elements: Optional[Sequence[str]] = None,
+        on_conflict: Literal["do_nothing"] | None = None,
+        index_elements: Sequence[str] | None = None,
         render_nulls: bool = False,
         **kwargs,
     ) -> None:
         # render_nulls - обязует проставлять необязательные поля в None. Но в таком случае server_default слетают
+
+        prepared_data = [self._prepare_data(d) for d in data]
 
         stmt = insert(self.model).execution_options(render_nulls=render_nulls)
         if on_conflict:
             stmt = stmt.on_conflict_do_nothing(index_elements=index_elements)
 
         try:
-            await self.session.execute(stmt, data)
+            await self.session.execute(stmt, prepared_data)
         except IntegrityErrorSA as e:
             raise IntegrityError(error_info=e.orig.args[0]) from e
         except DBAPIError as e:
             raise RepositoryException("Ошибка при добавлении") from e
 
     async def create(self, data: dict[str, Any], **kwargs) -> MODEL:
-        stmt = insert(self.model).values(**data).returning(self.model)
+        prepared_data = self._prepare_data(data)
+        stmt = insert(self.model).values(**prepared_data).returning(self.model)
 
         try:
             result = await self.session.execute(stmt)
@@ -302,7 +304,7 @@ class SQLAlchemyRepository(RepositoryABC[MODEL, ID]):
         self,
         data: Sequence[dict[str, Any]],
         index_elements: Sequence[str],
-        returning: Optional[Sequence[str]] = None,
+        returning: Sequence[str] | None = None,
         render_nulls: bool = False,
         **kwargs,
     ) -> Sequence[MODEL]:
@@ -312,7 +314,9 @@ class SQLAlchemyRepository(RepositoryABC[MODEL, ID]):
             else [self.model.__table__.columns]
         )
 
-        stmt = insert(self.model).values(data)
+        prepared_data = [self._prepare_data(d) for d in data]
+
+        stmt = insert(self.model).values(prepared_data)
         update_columns = {
             column.name: stmt.excluded[column.name]
             for column in self.model.__table__.columns
@@ -336,8 +340,12 @@ class SQLAlchemyRepository(RepositoryABC[MODEL, ID]):
         return result.all()
 
     async def update_by_filters(self, data: dict[str, Any], **filters) -> list[MODEL]:
+        prepared_data = self._prepare_data(data)
         stmt = (
-            update(self.model).filter_by(**filters).values(**data).returning(self.model)
+            update(self.model)
+            .filter_by(**filters)
+            .values(**prepared_data)
+            .returning(self.model)
         )
 
         try:
@@ -355,10 +363,11 @@ class SQLAlchemyRepository(RepositoryABC[MODEL, ID]):
         return result
 
     async def update(self, record_id: ID, data: dict[str, Any], **kwargs) -> MODEL:
+        prepared_data = self._prepare_data(data)
         stmt = (
             update(self.model)
             .filter_by(**{self.id_field_name: record_id})
-            .values(**data)
+            .values(**prepared_data)
             .returning(self.model)
         )
 
@@ -404,11 +413,11 @@ class SQLAlchemyRepository(RepositoryABC[MODEL, ID]):
         result = await self.session.execute(stmt)
         return len(result.scalars().all())
 
-    async def paginate_query(
+    async def paginate_query[SELECT_TYPE: tuple](
         self,
         query: Select[SELECT_TYPE],
-        offset: Optional[int] = None,
-        limit: Optional[int] = None,
+        offset: int | None = None,
+        limit: int | None = None,
     ) -> PaginatedResult[SELECT_TYPE]:
         count_query = select(func.count()).select_from(query.subquery())
         count = await self.session.execute(count_query)
@@ -419,8 +428,8 @@ class SQLAlchemyRepository(RepositoryABC[MODEL, ID]):
         return PaginatedResult(query=paginated_query, total_count=count)
 
     @classmethod
-    async def create_materialized_view(
-        cls, query: Union[Select[SELECT_TYPE], TextClause, str], view_name: str
+    async def create_materialized_view[SELECT_TYPE: tuple](
+        cls, query: Select[SELECT_TYPE] | TextClause | str, view_name: str
     ) -> None:
         """
         Создать Materialized View
@@ -458,7 +467,7 @@ class SQLAlchemyRepository(RepositoryABC[MODEL, ID]):
         stmt = "REFRESH MATERIALIZED VIEW {concurrently} {view_name}".format(
             view_name=view_name, concurrently="CONCURRENTLY" if concurrently else ""
         )
-        analyze_stmt = "ANALYZE {view_name}".format(view_name=view_name)
+        analyze_stmt = f"ANALYZE {view_name}"
 
         async with async_session_maker() as session:
             await session.execute(text(stmt))
@@ -471,3 +480,23 @@ class SQLAlchemyRepository(RepositoryABC[MODEL, ID]):
     async def check_connection(cls) -> None:
         async with async_session_maker() as session:
             await session.execute(text("SELECT 1"))
+
+    @staticmethod
+    def _prepare_data(data: dict[str, Any]) -> dict[str, Any]:
+        prepared_data = {}
+        for key, value in data.items():
+            if isinstance(value, Coordinate):
+                coords = value.to_sqlalchemy()
+            elif isinstance(value, dict) and (
+                "latitude" in value or "longitude" in value
+            ):
+                coords = Coordinate.to_sqlalchemy_params(
+                    value["longitude"], value["latitude"]
+                )
+            else:
+                prepared_data[key] = value
+                continue
+
+            prepared_data[key] = coords
+
+        return prepared_data

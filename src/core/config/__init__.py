@@ -1,11 +1,5 @@
 from dotenv import load_dotenv
 
-from src.core.config.testing import (
-    EmailSettingsTest,
-    LogSettingsTest,
-    RedisSettingsTest,
-)
-
 from .base import (
     BASE_DIR,
     BaseSettings,
@@ -37,23 +31,12 @@ class SettingsFactory:
             base_settings.EMAIL = EmailSettingsDev()  # type: ignore
             base_settings.AUTH = AuthSettingsDev()  # type: ignore
 
-        elif self.ENV_STATE == "TEST":
-            base_settings.ABSOLUTE_MEDIA_ROOT = BASE_DIR / "tests/media"
-            base_settings.DEBUG = False
-            base_settings.EMAIL = EmailSettingsTest()  # type: ignore
-            base_settings.LOG = LogSettingsTest()
-            base_settings.REDIS = RedisSettingsTest()
         else:
             base_settings.DEBUG = False
             base_settings.EMAIL = EmailSettingsProd()  # type: ignore
             base_settings.LOG = LogSettingsProd()
 
-        self._before_build(base_settings)
-
         return base_settings
-
-    def _before_build(self, settings: BaseSettings):
-        settings.LOG.DIR.mkdir(parents=True, exist_ok=True)
 
 
 factory = SettingsFactory()

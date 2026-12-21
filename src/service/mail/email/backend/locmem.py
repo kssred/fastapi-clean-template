@@ -1,6 +1,5 @@
 from collections.abc import Iterable
 from copy import deepcopy
-from typing import Optional, Union
 
 from src.service import mail
 from src.service.mail.email.backend import EmailBackendABC
@@ -14,7 +13,7 @@ class EmailLocmemBackend(EmailBackendABC):
             mail.email_outbox = []
 
     def send_messages(
-        self, messages: Union[list[EmailMessage], Iterable[EmailMessage]]
+        self, messages: list[EmailMessage] | Iterable[EmailMessage]
     ) -> int:
         msg_count = 0
         for message in messages:
@@ -23,7 +22,7 @@ class EmailLocmemBackend(EmailBackendABC):
             msg_count += 1
         return msg_count
 
-    def _open(self) -> Optional[bool]:
+    def _open(self) -> bool | None:
         pass
 
     def _close(self) -> None:

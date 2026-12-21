@@ -1,0 +1,15 @@
+**
+!Dockerfile
+!.python-version
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!src/
+!src/**
+!migrations/
+!migrations/**
+!staticfiles/
+!staticfiles/**
+**/__pycache__/
+**/*.pyc
+**/.DS_Store

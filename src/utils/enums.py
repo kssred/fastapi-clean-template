@@ -1,6 +1,6 @@
+from collections.abc import Callable
 from enum import IntEnum, StrEnum
 from inspect import signature
-from typing import Callable
 
 
 class FunctionProxy:

@@ -1,0 +1,24 @@
+x-app: &app
+  image: fastapi-clean-template:local
+  pull_policy: never
+  restart: unless-stopped
+  env_file: .env
+  network_mode: host
+  volumes:
+    - ./src:/opt/fastapi-clean-template/src:ro
+    - ./staticfiles:/opt/fastapi-clean-template/staticfiles:ro
+    - ./migrations:/opt/fastapi-clean-template/migrations
+    - ./media:/opt/fastapi-clean-template/media
+
+services:
+  api:
+    <<: *app
+    build: .
+
+  celery_worker:
+    <<: *app
+    command: ["celery", "-A", "src.core.celery", "worker", "--loglevel=INFO"]
+
+  celery_beat:
+    <<: *app
+    command: ["celery", "-A", "src.core.celery", "beat", "--loglevel=INFO"]

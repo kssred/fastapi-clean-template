@@ -1,15 +1,36 @@
 {
-  "venv": "/Users/ksred/Library/Caches/pypoetry/virtualenvs/clean-template-71tv3C_i-py3.12",
-  "venvPath": ".",
-  "stubPath": "./stubs",
-  "include": [
-    "src/**/*.py",
-    "tests/**/*.py",
-  ],
-  "exclude": [
-    "**/node_modules",
-    "**/__pycache__",
-    "src/experimental",
-    "src/typestubs"
-  ]
+    "pythonVersion": "3.14",
+    "pythonPlatform": "All",
+    "typeCheckingMode": "standard",
+
+    "venvPath": ".",
+    "venv": ".venv",
+    "stubPath": "./stubs",
+
+    "include": [
+        "src/**/*.py",
+        "tests/**/*.py"
+    ],
+
+    "exclude": [
+        ".venv",
+        "**/node_modules",
+        "**/__pycache__",
+        "src/experimental",
+        "src/typestubs"
+    ],
+
+    "reportMissingImports": "error",
+    "reportMissingTypeStubs": "none",
+    "reportUnnecessaryTypeIgnoreComment": "none",
+    "reportUnnecessaryCast": "warning",
+    "reportUnusedImport": "warning",
+    "reportUnusedVariable": "warning",
+    "reportIncompatibleMethodOverride": "error",
+    "reportIncompatibleVariableOverride": "error",
+    "reportImplicitOverride": "none",
+    "reportUninitializedInstanceVariable": "none",
+    "reportUnnecessaryComparison": "warning",
+    "reportUnnecessaryIsInstance": "none",
+    "reportMatchNotExhaustive": "error"
 }

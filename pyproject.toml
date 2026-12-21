@@ -1,38 +1,50 @@
 [project]
 name = "fastapi-clean-template"
-version = "2.0"
-requires-python = ">=3.14.3"
+description = "Чистый шаблон для FastAPI приложения"
+version = "3.0"
+readme = "README.md"
+authors = [
+    { name = "Кирилл Редько", email = "ksred0121@gmail.com" }
+]
+requires-python = ">=3.14,<3.15"
 dependencies = [
     "aiofiles>=25.1.0",
-    "alembic>=1.18.4",
-    "asyncpg>=0.31.0",
-    "bcrypt==4.3.0",
-    "celery>=5.6.2",
-    "dnspython>=2.8.0",
-    "email-validator>=2.3.0",
-    "fastapi===0.133.1",
-    "greenlet>=3.3.2",
-    "gunicorn>=25.1.0",
+    "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
+    "asyncpg>=0.32.0",
+    "celery[redis]>=5.7.0",
+    "fastapi>=0.163.1",
+    "greenlet>=3.5.6",
+    "gunicorn>=27.0.1",
     "httpx>=0.28.1",
     "jinja2>=3.1.6",
     "makefun>=1.16.0",
-    "orjson>=3.11.7",
-    "passlib>=1.7.4",
-    "pycryptodome>=3.23.0",
-    "pydantic>=2.12.5",
-    "pydantic-settings>=2.13.1",
-    "pyjwt>=2.11.0",
-    "python-dotenv>=1.2.2",
-    "python-multipart>=0.0.22",
-    "redis>=7.2.1",
-    "setuptools==80.2.0",
-    "sqlalchemy>=2.0.48",
-    "uvicorn>=0.41.0",
-    "wheel>=0.46.3",
+    "orjson>=3.13.0",
+    "psycopg[binary]>=3.3.9",
+    "pycryptodome>=4.5.0",
+    "pydantic[email]>=2.14.3",
+    "pydantic-settings>=2.16.3",
+    "pyjwt>=2.15.1",
+    "python-magic>=0.4.27",
+    "redis>=8.1.0",
+    "sqlalchemy>=2.1.8",
+    "uvicorn>=0.54.0",
+    "python-multipart>=0.0.33",
+    "user-agents>=2.2.0",
+    "cryptography>=50.0.2",
 ]
 
-[tool.ruff]
-target-version = "py314"
+[dependency-groups]
+dev = [
+    "black>=26.10.1",
+    "pre-commit>=4.7.0",
+    "pyright>=1.1.414",
+    "ruff>=0.17.5",
+]
 
 [tool.uv]
 package = false
+
+[tool.black]
+line-length = 88
+target-version = ["py314"]

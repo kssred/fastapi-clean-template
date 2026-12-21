@@ -1,7 +1,11 @@
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.database import async_session_maker
-from src.repository.user import UserRepository
+from src.repository.user import (
+    PasswordResetRequestRepository,
+    UserRepository,
+    UserSessionRepository,
+)
 
 from .base import UoWABC
 
@@ -16,6 +20,8 @@ class SQLAlchemyUoW(UoWABC):
         self.session = self.session_maker()
 
         self.users = UserRepository(self.session)
+        self.user_sessions = UserSessionRepository(self.session)
+        self.password_resets = PasswordResetRequestRepository(self.session)
 
         return await super().__aenter__()
 

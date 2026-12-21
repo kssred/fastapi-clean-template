@@ -1,5 +1,4 @@
 import inspect
-from typing import TypeVar
 
 from fastapi import Form, HTTPException, status
 from fastapi.encoders import jsonable_encoder
@@ -7,10 +6,8 @@ from fastapi.params import File
 from pydantic import BaseModel, ValidationError
 from pydantic.fields import FieldInfo
 
-BM = TypeVar("BM", bound=BaseModel)
 
-
-def as_form(cls: type[BM]) -> type[BM]:
+def as_form[BM: BaseModel](cls: type[BM]) -> type[BM]:
     """
     Оборачивает Pydantic схему в multipart/form-data
 
@@ -32,7 +29,7 @@ def as_form(cls: type[BM]) -> type[BM]:
     new_parameters = []
 
     for field_name, model_field in cls.model_fields.items():
-        model_field: FieldInfo  # type: ignore
+        model_field: FieldInfo
 
         if isinstance(model_field, File):
             default = File(model_field.default, media_type="multipart/form-data")

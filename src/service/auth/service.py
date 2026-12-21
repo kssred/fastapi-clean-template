@@ -1,10 +1,10 @@
 from abc import ABC
+from collections.abc import AsyncGenerator
 from logging import getLogger
-from typing import Any, AsyncGenerator, Optional, Union
+from typing import Any
 from uuid import UUID
 
 from fastapi import Request
-from pydantic import HttpUrl
 
 from src.core.types.user import UserProtocol
 from src.schemas.user import (
@@ -12,25 +12,21 @@ from src.schemas.user import (
     UserPasswordChangeSchema,
     UserUpdateSchema,
 )
-from src.service.auth.exceptions import AuthServiceError
-from src.service.auth.exceptions import InvalidTokenError as AuthInvalidToken
 from src.service.auth.exceptions import (
+    AuthServiceError,
     PasswordMatch,
     PasswordMismatch,
     UserAlreadyExist,
     UserNotExist,
-    UserServiceError,
 )
 from src.service.auth.mixins import UserHelperMixin
-from src.service.auth.password import PasslibPasswordHelper, PasswordHelperABC
-from src.service.parsers import URLParser
-from src.service.renderers import TemplateRenderer
-from src.service.secrets import CryptoUserTokenGenerator, UserTokenGeneratorABC
-from src.service.secrets.exceptions import InvalidToken
+from src.service.auth.password import Argon2PasswordHelper, PasswordHelperABC
 from src.service.tasks import TaskServiceABC, celery_task_service
-from src.tasks.mailing import send_mail
-from src.templates import TemplatePath
-from src.utils.repository.exceptions import IntegrityError, RepositoryException
+from src.utils.repository.exceptions import (
+    IntegrityError,
+    NoResultFound,
+    RepositoryException,
+)
 from src.utils.uow import SQLAlchemyUoW, UoWABC
 
 logger = getLogger(__name__)
@@ -41,34 +37,27 @@ class UserService(ABC, UserHelperMixin):
 
     uow: UoWABC
     password_helper: PasswordHelperABC
-    token_generator: UserTokenGeneratorABC
     task_service: TaskServiceABC
 
     def __init__(
         self,
-        uow: Optional[UoWABC] = None,
-        password_helper: Optional[PasswordHelperABC] = None,
-        token_generator: Optional[UserTokenGeneratorABC] = None,
+        uow: UoWABC | None = None,
+        password_helper: PasswordHelperABC | None = None,
         task_service: TaskServiceABC = celery_task_service,
     ):
         self.uow = uow if uow else SQLAlchemyUoW()
         self.password_helper = (
-            password_helper if password_helper else PasslibPasswordHelper()
-        )
-        self.token_generator = (
-            token_generator if token_generator else CryptoUserTokenGenerator()
+            password_helper if password_helper else Argon2PasswordHelper()
         )
         self.task_service = task_service
 
     async def create(
-        self,
-        user_data: UserCreateSchema,
-        request: Optional[Request] = None,
+        self, data: UserCreateSchema, request: Request | None = None
     ) -> UserProtocol:
         """
         Создаёт пользователя в БД
 
-        :param user_data: Pydantic схема для создания пользователя
+        :param data: Данные для создания пользователя
         :param request: Опциональный FastAPI Request
         :raises UserAlreadyExist: пользователь уже зарегистрирован со схожими данными
         :raises UserNotVerified: пользователь не подтвержден
@@ -76,20 +65,30 @@ class UserService(ABC, UserHelperMixin):
         :return: Созданный пользователь
         """
 
-        user_dict = user_data.model_dump()
-        user_exists = await self.exists(**{"email": user_data.email})
+        data_dict = data.model_dump()
+        email = data.email.lower()
+        data_dict["email"] = email
+
+        user_exists = await self.exists(email=email)
         if user_exists:
             raise UserAlreadyExist(error_fields=["email"])
 
-        password: str = user_dict.pop("password")
+        password: str = data_dict.pop("password")
         password = password.strip()
-        user_dict["hashed_password"] = self.password_helper.hash(password)
+        data_dict["hashed_password"] = self.password_helper.hash(password)
 
         await self.validate_password(password, None)
 
         async with self.uow:
             try:
-                created_user = await self.uow.users.create(user_dict)
+                created_user = await self.uow.users.create(data_dict)
+            except IntegrityError as e:
+                await self.uow.rollback()
+
+                if await self.uow.users.exists(email=email):
+                    raise UserAlreadyExist(error_fields=["email"]) from e
+
+                raise AuthServiceError(e.reason) from e
             except RepositoryException as e:
                 raise AuthServiceError(e.reason) from e
 
@@ -97,35 +96,34 @@ class UserService(ABC, UserHelperMixin):
 
         return created_user
 
-    async def update(self, user_id: UUID, user_data: UserUpdateSchema) -> UserProtocol:
+    async def update(self, user_id: UUID, data: UserUpdateSchema) -> UserProtocol:
         """
         Обновляет данные о пользователе в БД
 
         :param user_id: Id пользователя
-        :param user_data: Pydantic схема для изменения пользователя
+        :param data: Данные для изменения пользователя
         :raises UserAlreadyExist: Пользователь уже существует
         :raises AuthServiceError: Ошибка сервиса по работе с пользователями
         :return: Пользователь
         """
 
-        user_dict = user_data.model_dump(exclude_unset=True)
-        user_dict.pop("password", None)
+        data_dict = data.model_dump(exclude_unset=True)
+        data_dict.pop("password", None)
 
-        email = user_dict.get("email", None)
+        email = data_dict.get("email", None)
         if email:
+            email = email.lower()
+            data_dict["email"] = email
+
             user_exist = await self.exists(email=email, is_verified=True)
             if user_exist:
                 raise UserAlreadyExist(error_fields=["email"])
 
-            async with self.uow:
-                await self.uow.users.clean_not_verified(email)
-                await self.uow.commit()
-
-            user_dict["is_verified"] = False
+            data_dict["is_verified"] = False
 
         async with self.uow:
             try:
-                updated_user = await self.uow.users.update(user_id, user_dict)
+                updated_user = await self.uow.users.update(user_id, data_dict)
             except IntegrityError as e:
                 raise UserAlreadyExist(error_fields=e.error_fields)
             except RepositoryException as e:
@@ -135,7 +133,7 @@ class UserService(ABC, UserHelperMixin):
 
         return updated_user
 
-    async def authenticate(self, email: str, password: str) -> Optional[UserProtocol]:
+    async def authenticate(self, email: str, password: str) -> UserProtocol | None:
         """
         Аутентифицирует пользователя по его email/password, и возвращает его
 
@@ -143,6 +141,10 @@ class UserService(ABC, UserHelperMixin):
         :param password: Пароль пользователя
         :return: Пользователь
         """
+
+        password = password.strip()
+        if not password:
+            return None
 
         try:
             user = await self.get_by_email(email)
@@ -197,9 +199,16 @@ class UserService(ABC, UserHelperMixin):
 
         new_password_hashed = self.password_helper.hash(new_password)
         async with self.uow:
-            updated_user = await self.uow.users.update(
-                user.id, {"hashed_password": new_password_hashed}
-            )
+            await self.uow.password_resets.bulk_delete_by_filter(user_id=user.id)
+
+            try:
+                (updated_user,) = await self.uow.users.update_by_filters(
+                    {"hashed_password": new_password_hashed},
+                    id=user.id,
+                    hashed_password=user.hashed_password,
+                )
+            except NoResultFound as e:
+                raise PasswordMismatch(error_fields=["old_password"]) from e
 
             await self.uow.commit()
 
