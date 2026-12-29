@@ -1,99 +1,87 @@
 import asyncio
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable, Sequence
 from functools import wraps
 from typing import Any
 
-from src.exceptions import ProjectException
+type RetryFilter = Callable[[Exception], bool]
 
 
-class RetryException(ProjectException):
-    reason = "Ошибка при повторном запуске функции"
-
-
-class NoResult:
-    pass
-
-
-def async_retry(retry: int = 3, raise_exception: bool = True) -> Any:
+def async_retry(
+    delays: Sequence[float] = (5, 10),
+    *,
+    raise_exception: bool = True,
+    retry_if: RetryFilter | None = None,
+) -> Any:
     """
-    Декоратор для повторения выполнения асинхронной функции
+    Повторить выполнение асинхронной функции при ошибке
 
-    :param retry: Количество попыток
-    :param raise_exception: Вызывать ли ошибку при истечении количества попыток
+    :param delays: Паузы в секундах перед каждым повтором. Первый вызов выполняется сразу
+    :param raise_exception: Пробросить последнюю ошибку или вернуть None
+    :param retry_if: Проверка ошибки перед повтором. По умолчанию повторять при любом Exception
     """
 
-    def wrapper(func):
-        async def inner_wrapper(*args, **kwargs):
-            count_retry = 1
+    # После последней попытки повторов нет.
+    retry_delays = (*delays, None)
 
-            exception = RetryException()
-            result = NoResult
+    def wrapper[**P, T](func: Callable[P, Awaitable[T]]):
+        """Обернуть функцию с сохранением её имени и сигнатуры."""
 
-            while count_retry <= retry:
-                if count_retry == 2:
-                    await asyncio.sleep(5)
-                elif count_retry == 3:
-                    await asyncio.sleep(10)
-                elif count_retry != 1:
-                    await asyncio.sleep(15)
-
+        @wraps(func)
+        async def inner_wrapper(*args: P.args, **kwargs: P.kwargs) -> T | None:
+            """Выполнить функцию с заданным количеством попыток."""
+            for delay in retry_delays:
                 try:
-                    result = await func(*args, **kwargs)
-                    break
+                    return await func(*args, **kwargs)
                 except Exception as e:
-                    count_retry += 1
-                    exception = e
+                    if delay is None or (retry_if is not None and not retry_if(e)):
+                        if raise_exception:
+                            raise
+                        return None
+                if delay:
+                    await asyncio.sleep(delay)
 
-            if result != NoResult:
-                return result
-
-            if raise_exception:
-                raise exception
-            else:
-                return None
+            return None
 
         return inner_wrapper
 
     return wrapper
 
 
-def sync_retry(retry: int = 3, raise_exception: bool = True) -> Any:
+def sync_retry(
+    delays: Sequence[float] = (5, 10),
+    *,
+    raise_exception: bool = True,
+    retry_if: RetryFilter | None = None,
+) -> Any:
     """
-    Декоратор для повторения выполнения синхронной функции
+    Повторить выполнение синхронной функции при ошибке
 
-    :param retry: Количество попыток
-    :param raise_exception: Вызывать ли ошибку при истечении количества попыток
+    :param delays: Паузы в секундах перед каждым повтором. Первый вызов выполняется сразу
+    :param raise_exception: Пробросить последнюю ошибку или вернуть None
+    :param retry_if: Проверка ошибки перед повтором. По умолчанию повторять при любом Exception
     """
 
-    def wrapper(func: Callable):
+    # После последней попытки повторов нет.
+    retry_delays = (*delays, None)
+
+    def wrapper[**P, T](func: Callable[P, T]):
+        """Обернуть функцию с сохранением её имени и сигнатуры."""
+
         @wraps(func)
-        def inner_wrapper(*args, **kwargs):
-            count_retry = 1
-
-            exception = RetryException()
-            result = NoResult
-
-            while count_retry <= retry:
-                if count_retry == 2:
-                    time.sleep(5)
-                elif count_retry == 3:
-                    time.sleep(10)
-                elif count_retry != 1:
-                    time.sleep(15)
-
+        def inner_wrapper(*args: P.args, **kwargs: P.kwargs) -> T | None:
+            """Выполнить функцию с заданным количеством попыток."""
+            for delay in retry_delays:
                 try:
-                    result = func(*args, **kwargs)
-                    break
+                    return func(*args, **kwargs)
                 except Exception as e:
-                    count_retry += 1
-                    exception = e
+                    if delay is None or (retry_if is not None and not retry_if(e)):
+                        if raise_exception:
+                            raise
+                        return None
+                if delay:
+                    time.sleep(delay)
 
-            if result != NoResult:
-                return result
-
-            if raise_exception:
-                raise exception
             return None
 
         return inner_wrapper

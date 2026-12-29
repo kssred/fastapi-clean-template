@@ -1,10 +1,18 @@
 from abc import ABC, abstractmethod
 from typing import Any
 
-from celery.result import AsyncResult
+from taskiq import AsyncTaskiqTask
+
+from src.exceptions import ProjectException
 
 type TASK_ID = str | int
-type TASK = AsyncResult | Any
+type TASK = AsyncTaskiqTask[Any]
+
+
+class TaskEnqueueError(ProjectException):
+    """Брокер не подтвердил постановку задачи за отведённое время"""
+
+    reason = "Не удалось поставить задачу в очередь"
 
 
 class TaskServiceABC(ABC):
@@ -16,11 +24,11 @@ class TaskServiceABC(ABC):
 
         :param function: Функция, которая будет отложенно вызываться
         :param args: Позиционные аргументы для задачи
-        :param kwargs: Именованные  аргументы для задачи
+        :param kwargs: Именованные аргументы для задачи
         :return: Id задачи
         """
 
-        raise NotImplementedError
+        raise NotImplementedError()
 
     @staticmethod
     @abstractmethod
@@ -31,4 +39,5 @@ class TaskServiceABC(ABC):
         :param task_id: Id задачи
         :return: Объект задачи
         """
-        raise NotImplementedError
+
+        raise NotImplementedError()

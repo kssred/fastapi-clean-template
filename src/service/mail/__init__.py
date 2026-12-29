@@ -6,11 +6,7 @@ from .email.backend import (
 )
 from .email.backend.exceptions import EmailBackendError
 from .email.message import EmailMessage, EmailMultiAlternatives
-from .email.service import (
-    EmailService,
-    email_service,
-    get_email_service,
-)
+from .email.service import EmailService, get_email_service
 
 email_outbox: list[EmailMessage] = []
 
@@ -23,6 +19,5 @@ __all__ = [
     "EmailMultiAlternatives",
     "EmailSMTPBackend",
     "EmailService",
-    "email_service",
     "get_email_service",
 ]

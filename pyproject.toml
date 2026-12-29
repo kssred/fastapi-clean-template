@@ -12,7 +12,6 @@ dependencies = [
     "alembic>=1.20.1",
     "argon2-cffi>=25.1.0",
     "asyncpg>=0.32.0",
-    "celery[redis]>=5.7.0",
     "fastapi>=0.163.1",
     "greenlet>=3.5.6",
     "gunicorn>=27.0.1",
@@ -32,6 +31,10 @@ dependencies = [
     "python-multipart>=0.0.33",
     "user-agents>=2.2.0",
     "cryptography>=50.0.2",
+    "taskiq>=0.13.0",
+    "taskiq-redis>=1.2.4",
+    "msgpack>=1.2.4",
+    "six>=1.17.0",
 ]
 
 [dependency-groups]

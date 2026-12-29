@@ -15,10 +15,10 @@ services:
     <<: *app
     build: .
 
-  celery_worker:
+  taskiq_worker:
     <<: *app
-    command: ["celery", "-A", "src.core.celery", "worker", "--loglevel=INFO"]
+    command: ["python", "-m", "src.core.taskiq.cli", "worker", "src.core.taskiq.worker:broker", "--ack-type", "when_saved", "--no-configure-logging"]
 
-  celery_beat:
+  taskiq_scheduler:
     <<: *app
-    command: ["celery", "-A", "src.core.celery", "beat", "--loglevel=INFO"]
+    command: ["python", "-m", "src.core.taskiq.cli", "scheduler", "src.core.taskiq.scheduler:scheduler", "--no-configure-logging"]

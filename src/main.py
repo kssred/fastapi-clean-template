@@ -1,17 +1,22 @@
 from contextlib import asynccontextmanager
+from logging import getLogger
 from logging.config import dictConfig
 
 import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from redis.exceptions import RedisError
 
 from src.api import router
 from src.core.config import settings
+from src.core.taskiq import broker
 from src.events import check_db_connection, init_cache_service
 from src.logs.config import LOG_CONFIG
 from src.middlewares import RequestLoggingMiddleware
 from src.offline import set_offline
 from src.utils.response import ORJSONResponse
+
+logger = getLogger(__name__)
 
 DOCS_URL = "/docs" if settings.ENV_STATE != "PRODUCTION" else None
 
@@ -24,7 +29,15 @@ async def lifespan(app: FastAPI):
     await check_db_connection()
     await init_cache_service()
 
-    yield
+    try:
+        await broker.startup()
+    except RedisError:
+        logger.warning("Очередь Taskiq недоступна при запуске API")
+
+    try:
+        yield
+    finally:
+        await broker.shutdown()
 
 
 # FastAPI app

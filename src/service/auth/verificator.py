@@ -15,7 +15,7 @@ from src.service.parsers import URLParser
 from src.service.renderers import template_renderer
 from src.service.secrets import get_token_generator
 from src.service.secrets.exceptions import InvalidToken
-from src.service.tasks import TaskServiceABC, celery_task_service
+from src.service.tasks import TaskServiceABC, taskiq_task_service
 from src.tasks import send_mail
 from src.templates import TemplatePath
 from src.utils.clock import Clock
@@ -31,15 +31,11 @@ class _EmailConfirmation(BaseModel):
 class UserVerificator(UserHelperMixin):
     """Класс для работы с верификацией пользователей и рассылками для неё"""
 
-    uow: UoWABC
-    password_helper: PasswordHelperABC
-    task_service: TaskServiceABC
-
     def __init__(
         self,
         uow: UoWABC | None = None,
         password_helper: PasswordHelperABC | None = None,
-        task_service: TaskServiceABC = celery_task_service,
+        task_service: TaskServiceABC = taskiq_task_service,
     ):
         self.uow = uow if uow else SQLAlchemyUoW()
         self.password_helper = (
@@ -63,7 +59,7 @@ class UserVerificator(UserHelperMixin):
         :param template: Шаблон письма с подтверждением адреса
         :param fail_silently: Не возбуждать ошибок при отправке
         :raises UserAlreadyVerified: Пользователь уже подтвердил свой email
-        :raises MailServiceError: Ошибка отправки сообщения
+        :raises TaskEnqueueError: Не удалось поставить письмо в очередь
         """
 
         if user.is_verified:
@@ -133,6 +129,7 @@ class UserVerificator(UserHelperMixin):
         :param frontend_url: URL адреса frontend
         :param fail_silently: Не возбуждать ошибок при отправке
         :raises UserNotExist: Такого пользователя не существует
+        :raises TaskEnqueueError: Не удалось поставить письмо в очередь
         """
 
         user = await self.get_by_email(email)

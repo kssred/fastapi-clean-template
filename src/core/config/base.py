@@ -1,8 +1,9 @@
 import os
 from pathlib import Path
 from typing import Literal
+from urllib.parse import parse_qs, urlsplit
 
-from pydantic import Field
+from pydantic import Field, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings as PyBaseSettings
 from pydantic_settings import SettingsConfigDict
 
@@ -39,7 +40,7 @@ class SwaggerSettings(PyBaseSettings):
 
 
 class EmailSettings(PyBaseSettings):
-    FROM_EMAIL: str = "Clena Template <clean@template.com>"
+    FROM_EMAIL: str = "Clean Template <clean@template.com>"
     HOST: str | None = None
     PORT: str | None = None
     USERNAME: str | None = None
@@ -71,9 +72,8 @@ class DatabaseSettings(PyBaseSettings):
 class RedisSettings(PyBaseSettings):
     HOST: str = "localhost"
     PORT: int = 6379
-    DATA_DB: int = 2
-    LOG_DB: int | None = None
-    CACHE_DB: int = 4
+    CACHE_DB: int = 3
+    DATA_DB: int = 4
     BACKEND: str | None = None
 
     @property
@@ -81,6 +81,45 @@ class RedisSettings(PyBaseSettings):
         return f"redis://{self.HOST}:{self.PORT}"
 
     model_config = get_model_config("REDIS_")
+
+
+class TaskSettings(PyBaseSettings):
+    BROKER_DB: int = 1
+    BROKER_URL: str | None = None
+
+    RESULT_BACKEND_URL: str | None = None
+    RESULT_BACKEND_DB: int = 2
+    RESULT_TTL: int = SecondsTo.ONE_HOUR * 24
+
+    ENQUEUE_TIMEOUT: float = SecondsTo.ONE_SECOND * 3
+
+    model_config = get_model_config("TASK_")
+
+    @field_validator("BROKER_URL", "RESULT_BACKEND_URL")
+    @classmethod
+    def validate_redis_url(cls, value: str | None, info: ValidationInfo) -> str | None:
+        """
+        Проверить, что адрес Redis не задаёт номер БД
+
+        :param value: URL брокера или хранилища результатов
+        :param info: Информация о проверяемом поле
+        :raises ValueError: Номер БД указан в пути или параметрах URL
+        :return: Адрес подключения или None для общих настроек Redis
+        """
+
+        if not value:
+            return None
+
+        url = urlsplit(value)
+        has_db_path = url.scheme != "unix" and url.path not in ("", "/")
+        if has_db_path or "db" in parse_qs(url.query, keep_blank_values=True):
+            name = f"TASK_{info.field_name}"
+
+            raise ValueError(
+                f"Уберите номер БД из {name} и задайте его через {name.removesuffix('_URL')}_DB"
+            )
+
+        return value
 
 
 class LogSettings(PyBaseSettings):
@@ -154,6 +193,7 @@ class BaseSettings(PyBaseSettings):
     SWAGGER: SwaggerSettings = SwaggerSettings()
     DB: DatabaseSettings = DatabaseSettings()
     REDIS: RedisSettings = RedisSettings()
+    TASK: TaskSettings = TaskSettings()
     LOG: LogSettings = LogSettings()
     CORS: CORSSettings = CORSSettings()
     CACHE: CacheSettings = CacheSettings()

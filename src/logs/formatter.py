@@ -52,7 +52,6 @@ def sanitize(value: object, depth: int = 0) -> object:
                 continue
 
             normalized = key.lower().replace("-", "_")
-
             if normalized in _EXCLUDED_FIELDS:
                 continue
 
@@ -175,10 +174,14 @@ class ColorFormatter(logging.Formatter):
         else:
             request_id = ""
 
+        process = ""
+        if record.name.partition(".")[0] == "taskiq":
+            process = f"{self.DIM}[{record.processName}]{self.RESET} | "
+
         output = (
             f"{self.DIM}{time}{self.RESET} | "
             f"{level_color}{record.levelname:<8}{self.RESET} | "
-            f""
+            f"{process}"
             f"{self.CYAN}"
             f"{record.name}:{record.funcName}:{record.lineno}"
             f"{self.RESET} - "

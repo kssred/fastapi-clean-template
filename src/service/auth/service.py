@@ -21,7 +21,6 @@ from src.service.auth.exceptions import (
 )
 from src.service.auth.mixins import UserHelperMixin
 from src.service.auth.password import Argon2PasswordHelper, PasswordHelperABC
-from src.service.tasks import TaskServiceABC, celery_task_service
 from src.utils.repository.exceptions import (
     IntegrityError,
     NoResultFound,
@@ -37,19 +36,16 @@ class UserService(ABC, UserHelperMixin):
 
     uow: UoWABC
     password_helper: PasswordHelperABC
-    task_service: TaskServiceABC
 
     def __init__(
         self,
         uow: UoWABC | None = None,
         password_helper: PasswordHelperABC | None = None,
-        task_service: TaskServiceABC = celery_task_service,
     ):
         self.uow = uow if uow else SQLAlchemyUoW()
         self.password_helper = (
             password_helper if password_helper else Argon2PasswordHelper()
         )
-        self.task_service = task_service
 
     async def create(
         self, data: UserCreateSchema, request: Request | None = None

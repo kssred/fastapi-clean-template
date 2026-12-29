@@ -1,17 +1,15 @@
-from logging import getLogger
 from typing import Literal
 
-from celery import shared_task
-from httpx import Client
+from httpx import AsyncClient
 
 from src.core.config import settings
-from src.utils.helpers import sync_retry
+from src.core.taskiq import broker
+from src.tasks.retry import is_retryable_delivery_error
+from src.utils.helpers import async_retry
 
-logger = getLogger(__name__)
 
-
-@shared_task(name="send-logger-nofitication")
-def send_logger_notification(
+@broker.task
+async def send_logger_notification(
     text: str,
     *,
     group_id: int | None = None,
@@ -20,9 +18,10 @@ def send_logger_notification(
     file_type: Literal["photo", "document"] = "photo",
 ) -> bool | None:
     """
-    Отравить уведомление в телеграмм
+    Отправить уведомление в Telegram
 
     :param text: Текст сообщения
+    :param group_id: ID группы
     :param topic_id: ID топика
     :param files: Список файлов (байты, название)
     :param file_type: Как отправить файлы
@@ -34,21 +33,17 @@ def send_logger_notification(
     if group_id is None:
         group_id = settings.TG.LOGGER_GROUP_ID
 
-    try:
-        send_remote_logger_notification(
-            text,
-            group_id=group_id,
-            topic_id=topic_id,
-            files=files,
-            file_type="document",
-        )
-        return
-    except Exception:
-        logger.exception("Ошибка при отправе лога через внешний логер")
+    await send_remote_logger_notification(
+        text,
+        group_id=group_id,
+        topic_id=topic_id,
+        files=files,
+        file_type=file_type,
+    )
 
 
-@sync_retry(retry=3)
-def send_remote_logger_notification(
+@async_retry((2, 4), retry_if=is_retryable_delivery_error)
+async def send_remote_logger_notification(
     text: str,
     *,
     group_id: int,
@@ -56,7 +51,15 @@ def send_remote_logger_notification(
     files: list[tuple[bytes, str]] | None = None,
     file_type: Literal["photo", "document"] = "photo",
 ) -> None:
-    client = Client(base_url=settings.TG.LOGGER_REMOTE_URL.rstrip("/"))
+    """
+    Передать уведомление внешнему сервису логирования
+
+    :param text: Текст сообщения
+    :param group_id: ID группы
+    :param topic_id: ID топика
+    :param files: Список файлов (байты, название)
+    :param file_type: Тип вложений
+    """
     url = "/send"
 
     if files:
@@ -75,7 +78,11 @@ def send_remote_logger_notification(
         "file_type": file_type,
     }
 
-    with client:
-        response = client.post(url, headers=headers, data=data, files=request_files)
+    async with AsyncClient(
+        base_url=settings.TG.LOGGER_REMOTE_URL.rstrip("/")
+    ) as client:
+        response = await client.post(
+            url, headers=headers, data=data, files=request_files
+        )
 
         response.raise_for_status()

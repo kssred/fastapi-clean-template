@@ -59,15 +59,14 @@ class EmailService:
 
 
 backend_class = import_string(settings.EMAIL.BACKEND)
-backend = backend_class(
-    host=settings.EMAIL.HOST,
-    port=settings.EMAIL.PORT,
-    username=settings.EMAIL.USERNAME,
-    password=settings.EMAIL.PASSWORD,
-)
-
-email_service = EmailService(email_backend=backend)
 
 
 def get_email_service() -> EmailService:
+    backend = backend_class(
+        host=settings.EMAIL.HOST,
+        port=settings.EMAIL.PORT,
+        username=settings.EMAIL.USERNAME,
+        password=settings.EMAIL.PASSWORD,
+    )
+
     return EmailService(email_backend=backend)

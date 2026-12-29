@@ -23,7 +23,7 @@ class UserRepository(IUserRepository[UUID], SQLAlchemyRepository[UserProtocol, U
 
 class IUserSessionRepository[ID](RepositoryABC[UserSessionProtocol, ID]):
     @abstractmethod
-    async def delete_expired(self, cutoff: datetime) -> None:
+    async def delete_expired(self, cutoff: datetime) -> int:
         """
         Удалить сессии, срок действия которых истёк к указанному моменту
 
@@ -38,10 +38,16 @@ class UserSessionRepository(
 ):
     model = UserSessionModel
 
-    async def delete_expired(self, cutoff: datetime) -> None:
-        await self.session.execute(
-            delete(UserSessionModel).where(UserSessionModel.expired_at <= cutoff)
-        )
+    async def delete_expired(self, cutoff: datetime) -> int:
+        usm = UserSessionModel
+
+        result = (
+            await self.session.execute(
+                delete(usm).where(usm.expired_at <= cutoff).returning(usm.id)
+            )
+        ).all()
+
+        return len(result)
 
 
 class IPasswordResetRequestRepository[ID](

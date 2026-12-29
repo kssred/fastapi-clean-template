@@ -98,7 +98,7 @@ class RedisRepository(KeyValueRepositoryABC[T]):
         redis = Redis(
             host=settings.REDIS.HOST,
             port=settings.REDIS.PORT,
-            db=0,
+            db=settings.REDIS.DATA_DB,
             maint_notifications_config=MaintNotificationsConfig(enabled=False),
         )
         await redis.ping()

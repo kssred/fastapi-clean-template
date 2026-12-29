@@ -1,6 +1,7 @@
 from src.core.config import settings
 
 LOG_LEVEL = settings.LOG.LEVEL if settings.ENV_STATE == "PRODUCTION" else "DEBUG"
+TASKIQ_LOG_LEVEL = "INFO"
 
 if settings.ENV_STATE == "PRODUCTION":
     handler = {
@@ -56,7 +57,7 @@ LOG_CONFIG = {
         for name in (
             "__main__",
             "src",
-            "celery",
+            "taskiq",
             "uvicorn",
             "uvicorn.error",
             "gunicorn",
@@ -66,6 +67,9 @@ LOG_CONFIG = {
         )
     },
 }
+
+
+LOG_CONFIG["loggers"]["taskiq"]["level"] = TASKIQ_LOG_LEVEL
 
 
 for logger in [

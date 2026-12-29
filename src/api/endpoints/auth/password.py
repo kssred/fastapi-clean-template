@@ -23,7 +23,7 @@ from src.service.auth.exceptions import (
     UserNotExist,
 )
 from src.service.auth.exceptions import InvalidTokenError as AuthInvalidToken
-from src.service.mail.exceptions import MailServiceError
+from src.service.tasks import TaskEnqueueError
 from src.utils.shortcuts import get_http_error_detail
 
 router = APIRouter()
@@ -84,10 +84,10 @@ async def reset_password_request(
         status_code = status.HTTP_404_NOT_FOUND
         error_code = UserErrorCode.USER_NOT_EXIST
         reason = e.reason
-    except MailServiceError as e:
-        status_code = status.HTTP_502_BAD_GATEWAY
+    except TaskEnqueueError:
+        status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         error_code = MailErrorCode.SEND_ERROR
-        reason = e.reason
+        reason = "Не удалось создать запрос на восстановление пароля"
 
     raise HTTPException(
         status_code=status_code,

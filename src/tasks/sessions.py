@@ -1,18 +1,15 @@
-from celery import shared_task
-
-from src.utils.asyncio import run_async
+from src.core.taskiq import broker
 from src.utils.clock import Clock
 from src.utils.uow import SQLAlchemyUoW
 
 
-async def _delete_expired_sessions() -> None:
-    """Удалить сессии, истёкшие к текущему времени UTC, и зафиксировать транзакцию"""
+@broker.task("delete-expired-sessions")
+async def delete_expired_sessions() -> dict[str, int]:
+    """Удалить сессии, истёкшие к текущему времени UTC"""
+
     async with SQLAlchemyUoW() as uow:
-        await uow.user_sessions.delete_expired(Clock.utc_now())
+        expired_count = await uow.user_sessions.delete_expired(Clock.utc_now())
+
         await uow.commit()
 
-
-@shared_task(ignore_result=True)
-def delete_expired_sessions() -> None:
-    """Выполнить периодическую очистку просроченных пользовательских сессий"""
-    run_async(_delete_expired_sessions())
+    return {"expired_count": expired_count}

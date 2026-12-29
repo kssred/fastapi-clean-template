@@ -112,17 +112,17 @@ POST_EMAIL_VERIFY_RESPONSES: OpenAPIResponseType = {
             }
         },
     },
-    status.HTTP_502_BAD_GATEWAY: {
+    status.HTTP_503_SERVICE_UNAVAILABLE: {
         "model": ErrorSchema,
         "content": {
             "application/json": {
                 "examples": {
                     MailErrorCode.SEND_ERROR: {
-                        "summary": "Ошибка сервиса рассылки",
+                        "summary": "Очередь писем недоступна",
                         "value": {
                             "detail": {
                                 "code": MailErrorCode.SEND_ERROR,
-                                "reason": "Ошибка при отправке сообщения",
+                                "reason": "Не удалось создать запрос на подтверждение почты",
                             }
                         },
                     }
