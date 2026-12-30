@@ -1,11 +1,9 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, status
 
 from src.api.dependencies import (
     CurrentUserDependency,
-    UserServiceDependency,
-    UserVerificatorDependency,
+    PasswordServiceDependency,
 )
-from src.api.error import AuthErrorCode, MailErrorCode, UserErrorCode
 from src.api.openapi.auth.password import (
     PATCH_PASSWORD_RESET_RESPONSES,
     POST_PASSWORD_RESET_RESPONSES,
@@ -16,15 +14,6 @@ from src.schemas.user import (
     UserPasswordResetRequestSchema,
     UserPasswordResetSchema,
 )
-from src.service.auth.exceptions import (
-    InvalidPassword,
-    PasswordMatch,
-    PasswordMismatch,
-    UserNotExist,
-)
-from src.service.auth.exceptions import InvalidTokenError as AuthInvalidToken
-from src.service.tasks import TaskEnqueueError
-from src.utils.shortcuts import get_http_error_detail
 
 router = APIRouter()
 
@@ -39,30 +28,11 @@ router = APIRouter()
 async def change_password(
     data: UserPasswordChangeSchema,
     user: CurrentUserDependency,
-    user_service: UserServiceDependency,
+    password_service: PasswordServiceDependency,
 ):
-    try:
-        return await user_service.change_password(user, data)
-    except (PasswordMatch, PasswordMismatch, InvalidPassword) as e:
-        if isinstance(e, PasswordMatch):
-            error_code = AuthErrorCode.USER_PASSWORD_MATCH
-            error_fields = e.error_fields
-        elif isinstance(e, PasswordMismatch):
-            error_code = AuthErrorCode.USER_PASSWORD_MISMATCH
-            error_fields = e.error_fields
-        else:
-            error_code = AuthErrorCode.INVALID_PASSWORD
-            error_fields = None
+    """Изменить пароль текущего пользователя"""
 
-        status_code = status.HTTP_409_CONFLICT
-        reason = e.reason
-
-    raise HTTPException(
-        status_code=status_code,
-        detail=get_http_error_detail(
-            code=error_code, reason=reason, error_fields=error_fields
-        ),
-    )
+    await password_service.change_password(user, data)
 
 
 @router.post(
@@ -74,25 +44,11 @@ async def change_password(
 )
 async def reset_password_request(
     data: UserPasswordResetRequestSchema,
-    user_verificator: UserVerificatorDependency,
+    password_service: PasswordServiceDependency,
 ):
-    try:
-        return await user_verificator.reset_password_request(
-            data.email, data.frontend_url
-        )
-    except UserNotExist as e:
-        status_code = status.HTTP_404_NOT_FOUND
-        error_code = UserErrorCode.USER_NOT_EXIST
-        reason = e.reason
-    except TaskEnqueueError:
-        status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-        error_code = MailErrorCode.SEND_ERROR
-        reason = "Не удалось создать запрос на восстановление пароля"
+    """Запросить письмо для восстановления пароля"""
 
-    raise HTTPException(
-        status_code=status_code,
-        detail=get_http_error_detail(code=error_code, reason=reason),
-    )
+    await password_service.reset_password_request(data.email, data.frontend_url)
 
 
 @router.patch(
@@ -105,23 +61,8 @@ async def reset_password_request(
 async def reset_password(
     token: str,
     data: UserPasswordResetSchema,
-    user_verificator: UserVerificatorDependency,
+    password_service: PasswordServiceDependency,
 ):
-    try:
-        return await user_verificator.reset_password(token, data.password)
-    except UserNotExist as e:
-        status_code = status.HTTP_404_NOT_FOUND
-        error_code = UserErrorCode.USER_NOT_EXIST
-        reason = e.reason
-    except (AuthInvalidToken, InvalidPassword) as e:
-        if isinstance(e, AuthInvalidToken):
-            error_code = AuthErrorCode.BAD_TOKEN
-        else:
-            error_code = AuthErrorCode.INVALID_PASSWORD
-        status_code = status.HTTP_409_CONFLICT
-        reason = e.reason
+    """Восстановить пароль по одноразовой ссылке"""
 
-    raise HTTPException(
-        status_code=status_code,
-        detail=get_http_error_detail(code=error_code, reason=reason),
-    )
+    await password_service.reset_password(token, data.password)

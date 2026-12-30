@@ -338,7 +338,7 @@ class SQLiteCacheTests(InMemoryCacheTests):
         )
 
 
-class RedisCacheTests(InMemoryCacheTests):
+class RedisServerTests(unittest.IsolatedAsyncioTestCase):
     @classmethod
     def setUpClass(cls) -> None:
         """Поднять одноразовый Redis без TCP и сохранения данных"""
@@ -375,6 +375,8 @@ class RedisCacheTests(InMemoryCacheTests):
             time.sleep(0.02)
         raise RuntimeError("Не запустился тестовый Redis")
 
+
+class RedisCacheTests(InMemoryCacheTests, RedisServerTests):
     def create_backend(self) -> RedisBackend:
         """Подключить тестовый Redis для общих проверок кеширования"""
 
@@ -482,3 +484,41 @@ class RedisCacheTests(InMemoryCacheTests):
         )
         self.assertEqual(result, 42)
         self.assertEqual(await self.cache.get("list", "1"), 42)
+
+
+class RedisRepositoryTests(RedisServerTests):
+    async def test_updates(self) -> None:
+        """Сохранить тип, параллельные изменения и TTL при повторных обновлениях"""
+
+        from typing import NamedTuple
+
+        from src.utils.repository.exceptions import NoResultFound
+        from src.utils.repository.redis import RedisRepository
+
+        class Record(NamedTuple):
+            first: int
+            second: int
+
+        class Records(RedisRepository[Record]):
+            base_key = "records"
+            model = Record
+
+        async with Redis(unix_socket_path=self.socket_path) as client:
+            records = Records(client)
+            with self.assertRaises(NoResultFound):
+                await records.update("1", {"first": 1}, ["first"])
+            await records.create("1", Record(0, 0), ex=60)
+            await asyncio.gather(
+                records.update("1", {"first": 1}, ["first"]),
+                records.update("1", {"second": 2}, ["second"]),
+            )
+            self.assertIsInstance(await records.get("1"), Record)
+            self.assertEqual(await records.get("1"), Record(1, 2))
+            self.assertTrue(0 < await client.ttl("records:1") <= 60)
+            await records.update("1", {"first": 3}, ["first"], ex=10)
+            self.assertTrue(0 < await client.ttl("records:1") <= 10)
+            self.assertEqual(await records.filter("*"), [{"records:1": Record(3, 2)}])
+            await records.close()
+            self.assertTrue(await records.exists("1"))
+            await records.delete("1")
+            self.assertFalse(await records.exists("1"))

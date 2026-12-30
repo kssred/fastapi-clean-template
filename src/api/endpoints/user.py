@@ -1,11 +1,8 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter
 
 from src.api.dependencies import CurrentUserDependency, UserServiceDependency
-from src.api.error import UserErrorCode
 from src.api.openapi.user import ME_GET_RESPONSES, ME_PATCH_RESPONSES
 from src.schemas.user import UserReadSchema, UserUpdateSchema
-from src.service.auth.exceptions import UserAlreadyExist
-from src.utils.shortcuts import get_http_error_detail
 
 router = APIRouter()
 
@@ -33,16 +30,6 @@ async def update_user(
     user: CurrentUserDependency,
     user_data: UserUpdateSchema,
 ):
-    try:
-        updated_user = await user_service.update(user.id, user_data)
-    except UserAlreadyExist as e:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=get_http_error_detail(
-                code=UserErrorCode.USER_ALREADY_EXIST,
-                reason=e.reason,
-                error_fields=e.error_fields,
-            ),
-        )
+    """Обновить профиль текущего пользователя"""
 
-    return updated_user
+    return await user_service.update(user.id, user_data)

@@ -1,8 +1,8 @@
 from collections.abc import Iterable
-from pickle import dumps, loads
 from typing import Any, NamedTuple, TypeVar
 
-from redis import RedisError
+from pydantic import TypeAdapter, ValidationError
+from redis import RedisError, WatchError
 from redis.asyncio import Redis
 from redis.maint_notifications import MaintNotificationsConfig
 
@@ -13,92 +13,146 @@ from src.utils.repository.exceptions import NoResultFound, RepositoryException
 T = TypeVar("T", bound=NamedTuple)
 
 
+def _create_client() -> Redis:
+    """Создать клиент Redis для данных приложения"""
+
+    return Redis(
+        host=settings.REDIS.HOST,
+        port=settings.REDIS.PORT,
+        db=settings.REDIS.DATA_DB,
+        maint_notifications_config=MaintNotificationsConfig(enabled=False),
+    )
+
+
 class RedisRepository(KeyValueRepositoryABC[T]):
     base_key: str
     model: type[T]
 
-    def __init__(self) -> None:
-        self.redis = Redis(
-            host=settings.REDIS.HOST,
-            port=settings.REDIS.PORT,
-            db=settings.REDIS.DATA_DB,
-            maint_notifications_config=MaintNotificationsConfig(enabled=False),
-        )
+    def __init__(self, client: Redis | None = None) -> None:
+        """Подключить общий клиент или создать собственный пул Redis"""
+
+        self.redis = client if client is not None else _create_client()
+
+        self._owns_client = client is None
+        self._adapter = TypeAdapter(self.model)
 
     async def get(self, key: str) -> T:
-        result = await self.redis.get(f"{self.base_key}:{key}")
-        if result is None:
-            raise NoResultFound
+        """Получить запись по ключу"""
 
-        model: T = loads(result)  # type: ignore
-        return model
+        try:
+            return self._decode(await self.redis.get(f"{self.base_key}:{key}"))
+        except RedisError as exc:
+            raise RepositoryException from exc
 
     async def exists(self, key: str) -> bool:
-        try:
-            await self.get(key)
-        except NoResultFound:
-            return False
+        """Проверить наличие ключа без загрузки данных"""
 
-        return True
+        try:
+            return bool(await self.redis.exists(f"{self.base_key}:{key}"))
+        except RedisError as exc:
+            raise RepositoryException from exc
 
     async def filter(self, key_pattern: str) -> list[dict[str, T]]:
-        keys = await self.redis.keys(f"{self.base_key}:{key_pattern}")
-        if len(keys) == 0:
+        """Прочитать записи порциями, пропуская истёкшие во время обхода ключи"""
+
+        result: dict[str, T] = {}
+        cursor = 0
+        try:
+            while True:
+                cursor, keys = await self.redis.scan(
+                    cursor, match=f"{self.base_key}:{key_pattern}", count=100
+                )
+                if keys:
+                    values = await self.redis.mget(keys)
+                    for key, value in zip(keys, values, strict=True):
+                        if value is not None:
+                            name = key.decode() if isinstance(key, bytes) else key
+                            result[name] = self._decode(value)
+                if not cursor:
+                    break
+        except RedisError as exc:
+            raise RepositoryException from exc
+
+        if not result:
             raise NoResultFound
 
-        values = await self.redis.mget(*keys)
-
-        result = []
-        for key, value in zip(keys, values, strict=True):
-            model: Iterable = loads(value)  # type: ignore
-            result.append({key.decode(): model})  # type: ignore
-
-        return result
+        return [{key: value} for key, value in result.items()]
 
     async def create(self, key: str, data: T, **kwargs) -> T:
-        ex = kwargs.get("ex")
+        """Сохранить модель в JSON с необязательным сроком хранения"""
 
-        value_str = dumps(data)
         try:
-            await self.redis.set(f"{self.base_key}:{key}", value_str, ex=ex)
-        except RedisError as e:
-            raise RepositoryException("Ошибка при добавлении") from e
+            await self.redis.set(
+                f"{self.base_key}:{key}",
+                self._adapter.dump_json(data, warnings="error"),
+                ex=kwargs.get("ex"),
+            )
+        except RedisError as exc:
+            raise RepositoryException from exc
 
         return data
 
     async def update(
         self, key: str, data: dict[str, Any], fields: Iterable[str], **kwargs
     ) -> T:
+        """Обновить поля без потери параллельных изменений и существующего TTL"""
+
+        name = f"{self.base_key}:{key}"
+        changes = {field: data[field] for field in fields}
         ex = kwargs.get("ex")
 
-        value_str = await self.redis.get(f"{self.base_key}:{key}")
-        model: T = loads(value_str)  # type: ignore
-        value_dict = model._asdict()
-
-        for field_name in fields:
-            value_dict[field_name] = data.get(field_name)
-
-        updated_data = dumps(value_dict)
-
         try:
-            await self.redis.set(f"{self.base_key}:{key}", updated_data, ex)
-        except RedisError as e:
-            raise RepositoryException("Ошибка при обновлении") from e
+            async with self.redis.pipeline() as pipe:
+                for _ in range(5):
+                    try:
+                        await pipe.watch(name)
+                        current = self._decode(await pipe.get(name))
+                        updated = self._adapter.validate_python(
+                            current._asdict() | changes
+                        )
+                        pipe.multi()
+                        pipe.set(
+                            name,
+                            self._adapter.dump_json(updated, warnings="error"),
+                            ex=ex,
+                            keepttl=ex is None,
+                        )
+                        await pipe.execute()
+                        return updated
+                    except WatchError:
+                        continue
+        except RedisError as exc:
+            raise RepositoryException from exc
 
-        return self.model(**value_dict)  # type: ignore
+        raise RepositoryException("Запись Redis изменилась во время обновления")
 
     async def delete(self, key: str, **kwargs) -> None:
+        """Удалить запись по ключу"""
+
         try:
             await self.redis.delete(f"{self.base_key}:{key}")
-        except RedisError as e:
-            raise RepositoryException("Ошибка при удалении") from e
+        except RedisError as exc:
+            raise RepositoryException from exc
+
+    async def close(self) -> None:
+        """Закрыть только собственный пул подключений"""
+
+        if self._owns_client:
+            await self.redis.aclose()
 
     @classmethod
     async def check_connection(cls) -> None:
-        redis = Redis(
-            host=settings.REDIS.HOST,
-            port=settings.REDIS.PORT,
-            db=settings.REDIS.DATA_DB,
-            maint_notifications_config=MaintNotificationsConfig(enabled=False),
-        )
-        await redis.ping()
+        """Проверить доступность Redis и закрыть временный клиент"""
+
+        async with _create_client() as redis:
+            await redis.ping()
+
+    def _decode(self, value: bytes | str | None) -> T:
+        """Восстановить типизированную запись из JSON"""
+
+        if value is None:
+            raise NoResultFound
+        try:
+            return self._adapter.validate_json(value)
+        except ValidationError as exc:
+            raise RepositoryException("Некорректные данные в Redis") from exc

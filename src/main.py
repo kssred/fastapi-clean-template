@@ -7,7 +7,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from redis.exceptions import RedisError
 
-from src.api import router
+from src.api.handlers import register_exception_handlers
+from src.api.router import router
 from src.core.config import settings
 from src.core.taskiq import broker
 from src.events import check_db_connection
@@ -56,6 +57,7 @@ app = FastAPI(
 set_offline(app, DOCS_URL)
 
 # API Routers
+register_exception_handlers(app)
 app.include_router(router)
 
 # Middlewares

@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import parse_qs, urlsplit
 
-from pydantic import Field, ValidationInfo, field_validator
+from pydantic import Field, HttpUrl, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings as PyBaseSettings
 from pydantic_settings import SettingsConfigDict
 
@@ -161,6 +161,9 @@ class LogSettings(PyBaseSettings):
 
 class AuthSettings(PyBaseSettings):
     SECRET: str
+    PASSWORD_RESET_URLS: list[HttpUrl] = Field(default_factory=list)
+    EMAIL_VERIFY_URLS: list[HttpUrl] = Field(default_factory=list)
+    HASH_CONCURRENCY: int = Field(default=2, gt=0)
     PASSWORD_VALIDATORS: list[str] = Field(
         default_factory=lambda: [
             "src.service.validators.password.MinLengthPasswordValidator",

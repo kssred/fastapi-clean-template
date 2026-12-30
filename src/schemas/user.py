@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import EmailStr, Field, HttpUrl
+from pydantic import EmailStr, HttpUrl
 
 from src.schemas.base import BaseSchema
 
@@ -20,7 +20,7 @@ class UserCreateSchema(BaseSchema):
 
 
 class UserUpdateSchema(BaseSchema):
-    email: EmailStr | None = Field(default=None)
+    email: EmailStr
 
 
 class UserPasswordChangeSchema(BaseSchema):

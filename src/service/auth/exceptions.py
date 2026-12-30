@@ -22,7 +22,7 @@ class UserAlreadyVerified(AuthServiceError):
 
 
 class UserNotVerified(AuthServiceError):
-    reason = "Номер телефона пользователя не подтверждён"
+    reason = "Адрес электронной почты пользователя не подтверждён"
 
 
 class InvalidPassword(AuthServiceError):
@@ -39,3 +39,15 @@ class PasswordMismatch(ErrorFieldsMixin, AuthServiceError):
 
 class InvalidTokenError(AuthServiceError):
     reason = "Невалидный токен"
+
+
+class InvalidFrontendURL(AuthServiceError):
+    reason = "Адрес страницы не разрешён"
+
+
+class InvalidCredentials(AuthServiceError):
+    reason = "Указан неверный email или пароль"
+
+
+class InvalidRegistrationPassword(InvalidPassword):
+    reason = "Невалидный пароль при регистрации"

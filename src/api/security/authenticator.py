@@ -2,16 +2,18 @@ import re
 from collections.abc import Callable, Sequence
 from inspect import Parameter, Signature
 from typing import cast
+from uuid import UUID
 
 from fastapi import Depends, HTTPException, status
 from makefun import with_signature
 
 from src.api.error import AuthErrorCode, UserErrorCode
+from src.api.providers import get_user_service
+from src.api.security.backend import AuthenticationBackend
 from src.core.types.user import UserProtocol
 from src.exceptions import ProjectException
-from src.service.auth import UserService, get_user_service
-from src.service.auth.backend import AuthenticationBackend
 from src.service.auth.exceptions import UserNotExist
+from src.service.auth.service import UserService
 from src.service.auth.strategy import StrategyABC
 from src.utils.shortcuts import get_http_error_detail
 
@@ -145,7 +147,11 @@ class Authenticator:
                         continue
 
                     try:
-                        user = await user_service.get_by_id(user_id)
+                        parsed_id = UUID(str(user_id))
+                    except ValueError:
+                        continue
+                    try:
+                        user = await user_service.get_by_id(parsed_id)
                     except UserNotExist:
                         continue
 
