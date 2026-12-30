@@ -9,6 +9,7 @@ x-app: &app
     - ./staticfiles:/opt/fastapi-clean-template/staticfiles:ro
     - ./migrations:/opt/fastapi-clean-template/migrations
     - ./media:/opt/fastapi-clean-template/media
+    - sqlite_cache:/opt/fastapi-clean-template/.cache
 
 services:
   api:
@@ -22,3 +23,6 @@ services:
   taskiq_scheduler:
     <<: *app
     command: ["python", "-m", "src.core.taskiq.cli", "scheduler", "src.core.taskiq.scheduler:scheduler", "--no-configure-logging"]
+
+volumes:
+  sqlite_cache:

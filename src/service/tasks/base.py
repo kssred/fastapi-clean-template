@@ -28,7 +28,7 @@ class TaskServiceABC(ABC):
         :return: Id задачи
         """
 
-        raise NotImplementedError()
+        raise NotImplementedError
 
     @staticmethod
     @abstractmethod
@@ -40,4 +40,4 @@ class TaskServiceABC(ABC):
         :return: Объект задачи
         """
 
-        raise NotImplementedError()
+        raise NotImplementedError

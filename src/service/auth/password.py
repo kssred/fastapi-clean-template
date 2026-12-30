@@ -29,7 +29,7 @@ class PasswordHelperABC(ABC):
         * (True, None) - пароли совпали, хеш не требуется обновлять
         * (True, str) - пароли совпали, но текущий хеш необходимо обновить
         """
-        raise NotImplementedError()  # pragma: no cover
+        raise NotImplementedError  # pragma: no cover
 
     @abstractmethod
     def hash(self, password: str, salt: str | None = None) -> str:
@@ -40,7 +40,7 @@ class PasswordHelperABC(ABC):
         :param salt: Соль, добавляемая к хешу пароля
         :return: захешированный пароль
         """
-        raise NotImplementedError()  # pragma: no cover
+        raise NotImplementedError  # pragma: no cover
 
     @abstractmethod
     def generate(self, length: int = 10) -> str:
@@ -49,7 +49,7 @@ class PasswordHelperABC(ABC):
 
         :return: Сгенерированный пароль
         """
-        raise NotImplementedError()  # pragma: no cover
+        raise NotImplementedError  # pragma: no cover
 
 
 class Argon2PasswordHelper(PasswordHelperABC):

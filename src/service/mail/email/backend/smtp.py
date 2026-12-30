@@ -72,7 +72,7 @@ class EmailSMTPBackend(EmailBackendABC):
             except smtplib.SMTPException as e:
                 if not self.fail_silently:
                     logger.warning("Ошибка при отправке сообщения", exc_info=e)
-                    raise EmailBackendError(reason=str(e))
+                    raise EmailBackendError from e
             finally:
                 self._close()
 
@@ -109,12 +109,12 @@ class EmailSMTPBackend(EmailBackendABC):
                 self.connection.starttls()
             if self.username and self.password:
                 self.connection.login(self.username, self.password)
-        except ConnectionError:
+        except ConnectionError as e:
             if not self.fail_silently:
-                raise EmailBackendError("Ошибка внешнего сервиса отправки")
+                raise EmailBackendError("Ошибка внешнего сервиса отправки") from e
         except (smtplib.SMTPException, SSLError) as e:
             if not self.fail_silently:
-                raise EmailBackendError(reason=str(e))
+                raise EmailBackendError from e
 
         return True
 
@@ -126,9 +126,9 @@ class EmailSMTPBackend(EmailBackendABC):
             self.connection.quit()
         except SSLError, smtplib.SMTPServerDisconnected:
             self.connection.close()
-        except smtplib.SMTPException:
+        except smtplib.SMTPException as e:
             if not self.fail_silently:
-                raise EmailBackendError
+                raise EmailBackendError from e
 
         finally:
             self.connection = None

@@ -1,170 +1,62 @@
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine, Sequence
 from functools import wraps
-from inspect import Parameter, Signature, isawaitable, iscoroutinefunction
-from logging import getLogger
-from typing import ParamSpec, TypeVar, cast
+from inspect import iscoroutinefunction, signature
+from typing import TYPE_CHECKING, Any, get_type_hints
 
-from fastapi import Request, Response, status
-from fastapi.concurrency import run_in_threadpool
-from fastapi.dependencies.utils import get_typed_return_annotation, get_typed_signature
+from .keys import function_key
 
-from src.service.cache.coder import CacheCoderABC
-from src.service.cache.service import CacheService
-from src.service.cache.types import KeyBuilder
-from src.service.cache.utils import is_request_uncacheable, locate_param
-from src.utils.enums import SecondsTo
-
-PARAM = ParamSpec("PARAM")
-RETURN_TYPE = TypeVar("RETURN_TYPE")
-
-logger = getLogger(__name__)
+if TYPE_CHECKING:
+    from .service import CacheService
 
 
-def _augment_signature(signature: Signature, *extra: Parameter) -> Signature:
-    if not extra:
-        return signature
+def cached[**P, T](
+    service: CacheService,
+    group: str,
+    ttl: int | None,
+    exclude: Sequence[str],
+    respect_no_cache: bool,
+) -> Callable[[Callable[P, Awaitable[T]]], Callable[P, Coroutine[Any, Any, T]]]:
+    """Подготовить декоратор для заданной группы кеша"""
 
-    parameters = list(signature.parameters.values())
-    variadic_keyword_params: list[Parameter] = []
-    while parameters and parameters[-1].kind is Parameter.VAR_KEYWORD:
-        variadic_keyword_params.append(parameters.pop())
+    def decorate(
+        func: Callable[P, Awaitable[T]],
+    ) -> Callable[P, Coroutine[Any, Any, T]]:
+        """Проверить параметры функции и сохранить её сигнатуру"""
 
-    return signature.replace(parameters=[*parameters, *extra, *variadic_keyword_params])
+        if not iscoroutinefunction(func):
+            raise TypeError("Кеширование поддерживается только для async def")
 
+        sig = signature(func)
+        name = f"{func.__module__}.{func.__qualname__}"
+        ignored = frozenset(exclude)
+        if unknown := ignored.difference(sig.parameters):
+            raise ValueError(f"{name}, неизвестные аргументы exclude {sorted(unknown)}")
 
-# Её нормально/адекватно не уменьшить из-за типизации
-def cache(
-    expire: int | SecondsTo | Callable | None = None,
-    coder: type[CacheCoderABC] | None = None,
-    key_builder: KeyBuilder | None = None,
-    namespace: str = "",
-    injected_dependency_namespace: str = "__cache",
-) -> Callable[
-    [Callable[PARAM, Awaitable[RETURN_TYPE]]],
-    Callable[PARAM, Awaitable[RETURN_TYPE | Response]],
-]:
-    injected_request = Parameter(
-        name=f"{injected_dependency_namespace}_request",
-        annotation=Request,
-        kind=Parameter.KEYWORD_ONLY,
-    )
-    injected_response = Parameter(
-        name=f"{injected_dependency_namespace}_response",
-        annotation=Response,
-        kind=Parameter.KEYWORD_ONLY,
-    )
+        if sig.return_annotation is sig.empty:
+            raise TypeError(f"Для {name} необходима аннотация результата")
 
-    def wrapper(
-        func: Callable[PARAM, Awaitable[RETURN_TYPE]],
-    ) -> Callable[PARAM, Awaitable[RETURN_TYPE | Response]]:
-        wrapped_signature = get_typed_signature(func)
-        to_inject: list[Parameter] = []
-        request_param = locate_param(wrapped_signature, injected_request, to_inject)
-        response_param = locate_param(wrapped_signature, injected_response, to_inject)
-        return_type = get_typed_return_annotation(func)
+        result_type = get_type_hints(func, include_extras=True)["return"]
 
         @wraps(func)
-        async def inner(
-            *args: PARAM.args, **kwargs: PARAM.kwargs
-        ) -> RETURN_TYPE | Response:
-            nonlocal expire
-            nonlocal coder
-            nonlocal key_builder
+        async def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
+            """Получить результат из кеша или выполнить исходную функцию"""
 
-            async def ensure_async_func(
-                *args: PARAM.args, **kwargs: PARAM.kwargs
-            ) -> RETURN_TYPE:
-                kwargs.pop(injected_request.name, None)
-                kwargs.pop(injected_response.name, None)
+            if service.bypassed:
+                return await func(*args, **kwargs)
 
-                if iscoroutinefunction(func):
-                    return await func(*args, **kwargs)
-                else:
-                    return await run_in_threadpool(func, *args, **kwargs)  # type: ignore[arg-type]
+            bound = sig.bind(*args, **kwargs)
+            bound.apply_defaults()
+            arguments = {k: v for k, v in bound.arguments.items() if k not in ignored}
 
-            copy_kwargs = kwargs.copy()
-            request: Request | None = copy_kwargs.pop(request_param.name, None)  # type: ignore[assignment]
-            response: Response | None = copy_kwargs.pop(response_param.name, None)  # type: ignore[assignment]
-
-            if is_request_uncacheable(request):
-                return await ensure_async_func(*args, **kwargs)
-
-            prefix = CacheService.get_prefix()
-            coder = coder or CacheService.get_coder()
-            if expire and callable(expire):
-                expire_value = expire()
-            else:
-                expire_value = expire or CacheService.get_expire()
-            key_builder = key_builder or CacheService.get_key_builder()
-            backend = CacheService.get_backend()
-            cache_status_header = CacheService.get_cache_status_header()
-
-            cache_key = key_builder(
-                func,
-                f"{prefix}:{namespace}",
-                request=request,
-                response=response,
-                args=args,
-                kwargs=copy_kwargs,
+            return await service.get_or_set(
+                group=group,
+                key=function_key(name, arguments),
+                loader=lambda: func(*args, **kwargs),
+                as_type=result_type,
+                ttl=ttl,
+                respect_no_cache=respect_no_cache,
             )
-            if isawaitable(cache_key):
-                cache_key = await cache_key
-            assert isinstance(cache_key, str)
 
-            try:
-                ttl, cached = await backend.get_with_ttl(cache_key)
-            except Exception:
-                logger.warning(
-                    f"Ошибка при получении ключа '{cache_key}' от бэкенда",
-                    exc_info=True,
-                )
-                ttl, cached = 0, None
+        return wrapper
 
-            if cached is None:
-                result = await ensure_async_func(*args, **kwargs)
-                to_cache = coder.encode(result)
-
-                try:
-                    await backend.set(cache_key, to_cache, expire_value)
-                except Exception:
-                    logger.warning(
-                        f"Ошибка при установке кеш-ключа '{cache_key}' в бэкенде:",
-                        exc_info=True,
-                    )
-
-                if response:
-                    response.headers.update(
-                        {
-                            "Cache-Control": f"max-age={expire_value}",
-                            "ETag": f"W/{hash(to_cache)}",
-                            cache_status_header: "MISS",
-                        }
-                    )
-
-            else:
-                if response:
-                    etag = f"W/{hash(cached)}"
-                    response.headers.update(
-                        {
-                            "Cache-Control": f"max-age={ttl}",
-                            "ETag": etag,
-                            cache_status_header: "HIT",
-                        }
-                    )
-
-                    if_none_match = request and request.headers.get("if-none-match")
-                    if if_none_match == etag:
-                        response.status_code = status.HTTP_304_NOT_MODIFIED
-                        return response
-
-                result = cast(
-                    RETURN_TYPE, coder.decode_as_type(cached, value_type=return_type)
-                )
-
-            return result
-
-        inner.__signature__ = _augment_signature(wrapped_signature, *to_inject)  # type: ignore[attr-defined]
-
-        return inner
-
-    return wrapper
+    return decorate

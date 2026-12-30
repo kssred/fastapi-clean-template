@@ -8,6 +8,7 @@ from makefun import with_signature
 
 from src.api.error import AuthErrorCode, UserErrorCode
 from src.core.types.user import UserProtocol
+from src.exceptions import ProjectException
 from src.service.auth import UserService, get_user_service
 from src.service.auth.backend import AuthenticationBackend
 from src.service.auth.exceptions import UserNotExist
@@ -18,8 +19,8 @@ INVALID_CHARS_PATTERN = re.compile(r"[^0-9a-zA-Z_]")
 INVALID_LEADING_CHARS_PATTERN = re.compile(r"^[^a-zA-Z_]+")
 
 
-class DuplicateBackendNamesError(Exception):
-    pass
+class DuplicateBackendNamesError(ProjectException):
+    reason = "Имена бэкендов аутентификации должны быть уникальными"
 
 
 def name_to_variable_name(name: str) -> str:
@@ -199,5 +200,5 @@ class Authenticator:
                     ),
                 ]
             return Signature(parameters)
-        except ValueError:
-            raise DuplicateBackendNamesError
+        except ValueError as e:
+            raise DuplicateBackendNamesError from e

@@ -10,10 +10,11 @@ from redis.exceptions import RedisError
 from src.api import router
 from src.core.config import settings
 from src.core.taskiq import broker
-from src.events import check_db_connection, init_cache_service
+from src.events import check_db_connection
 from src.logs.config import LOG_CONFIG
-from src.middlewares import RequestLoggingMiddleware
+from src.middlewares import CacheMiddleware, RequestLoggingMiddleware
 from src.offline import set_offline
+from src.service.cache import cache
 from src.utils.response import ORJSONResponse
 
 logger = getLogger(__name__)
@@ -27,7 +28,6 @@ if settings.ENV_STATE != "TEST":
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await check_db_connection()
-    await init_cache_service()
 
     try:
         await broker.startup()
@@ -37,7 +37,10 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
-        await broker.shutdown()
+        try:
+            await broker.shutdown()
+        finally:
+            await cache.close()
 
 
 # FastAPI app
@@ -56,6 +59,7 @@ set_offline(app, DOCS_URL)
 app.include_router(router)
 
 # Middlewares
+app.add_middleware(CacheMiddleware)
 app.add_middleware(RequestLoggingMiddleware)
 app.add_middleware(
     CORSMiddleware,

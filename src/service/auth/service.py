@@ -121,9 +121,9 @@ class UserService(ABC, UserHelperMixin):
             try:
                 updated_user = await self.uow.users.update(user_id, data_dict)
             except IntegrityError as e:
-                raise UserAlreadyExist(error_fields=e.error_fields)
+                raise UserAlreadyExist(error_fields=e.error_fields) from e
             except RepositoryException as e:
-                raise AuthServiceError(e.reason)
+                raise AuthServiceError(e.reason) from e
 
             await self.uow.commit()
 

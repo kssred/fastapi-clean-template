@@ -35,6 +35,7 @@ dependencies = [
     "taskiq-redis>=1.2.4",
     "msgpack>=1.2.4",
     "six>=1.17.0",
+    "aiosqlite>=0.22.1",
 ]
 
 [dependency-groups]

@@ -9,5 +9,5 @@ class InvalidToken(SecretServiceError):
     reason = "Невалидный токен"
 
 
-class InvalidEncryptedData(ValueError):
+class InvalidEncryptedData(ProjectException, ValueError):
     reason = "Повреждённые данные, неверный ключ или контекст"

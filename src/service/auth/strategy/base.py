@@ -1,10 +1,11 @@
 from abc import ABC, abstractmethod
 
 from src.core.types.user import UserProtocol
+from src.exceptions import ProjectException
 
 
-class StrategyDestroyNotSupportedError(Exception):
-    pass
+class StrategyDestroyNotSupportedError(ProjectException):
+    reason = "Стратегия не поддерживает отзыв токена"
 
 
 class StrategyABC(ABC):

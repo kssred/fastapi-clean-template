@@ -3,11 +3,12 @@ from abc import ABC, abstractmethod
 from fastapi import Response
 from fastapi.security.base import SecurityBase
 
+from src.exceptions import ProjectException
 from src.typing import OpenAPIResponseType
 
 
-class TransportLogoutNotSupportedError(Exception):
-    pass
+class TransportLogoutNotSupportedError(ProjectException):
+    reason = "Транспорт не поддерживает выход из системы"
 
 
 class TransportABC(ABC):
@@ -24,7 +25,7 @@ class TransportABC(ABC):
         :param refresh_token: Рефреш токен пользователя (в случае JWTStrategy)
         :return: Экземпляр Response
         """
-        raise NotImplementedError()
+        raise NotImplementedError
 
     @abstractmethod
     async def get_logout_response(self) -> Response:
@@ -33,7 +34,7 @@ class TransportABC(ABC):
 
         :return: Экземпляр Response
         """
-        raise NotImplementedError()
+        raise NotImplementedError
 
     @staticmethod
     @abstractmethod

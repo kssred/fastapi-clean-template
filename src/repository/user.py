@@ -30,7 +30,7 @@ class IUserSessionRepository[ID](RepositoryABC[UserSessionProtocol, ID]):
         :param cutoff: Время UTC без часового пояса. Сессии с expired_at <= cutoff удаляются
         """
 
-        raise NotImplementedError()
+        raise NotImplementedError
 
 
 class UserSessionRepository(
@@ -63,7 +63,7 @@ class IPasswordResetRequestRepository[ID](
         :return: ID пользователя или None, если действующий запрос не найден
         """
 
-        raise NotImplementedError()
+        raise NotImplementedError
 
 
 class PasswordResetRequestRepository(

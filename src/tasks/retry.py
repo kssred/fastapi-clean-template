@@ -25,7 +25,7 @@ def is_retryable_delivery_error(error: BaseException) -> bool:
 
     if isinstance(error, MailServiceError):
         error = error.__cause__ or error
-        error = error.__context__ or error
+        error = error.__cause__ or error.__context__ or error
 
     if isinstance(error, SMTPResponseException):
         return 400 <= error.smtp_code < 500

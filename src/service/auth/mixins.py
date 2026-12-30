@@ -28,8 +28,8 @@ class UserHelperMixin:
         async with self.uow:
             try:
                 user = await self.uow.users.get_by_id(id_)
-            except RepositoryException:
-                raise UserNotExist
+            except RepositoryException as e:
+                raise UserNotExist from e
         return user
 
     async def get_by_email(self, email: str) -> UserProtocol:
@@ -44,8 +44,8 @@ class UserHelperMixin:
         async with self.uow:
             try:
                 user = await self.uow.users.get(email=email.lower())
-            except RepositoryException:
-                raise UserNotExist
+            except RepositoryException as e:
+                raise UserNotExist from e
 
         return user
 
@@ -79,7 +79,7 @@ class UserHelperMixin:
             try:
                 validator.validate(password)
             except PasswordValidationError as e:
-                raise InvalidPassword(reason=e.reason)
+                raise InvalidPassword(reason=e.reason) from e
 
     @property
     def password_validators(self) -> list[ValidatorABC]:
